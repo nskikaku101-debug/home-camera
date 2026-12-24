@@ -80,6 +80,18 @@
     background: var(--alarm); padding: 20px 24px; text-align: center; font: 700 22px/1.5 var(--round);
   }
 
+  /* 威嚇（点滅は1秒に2回まで） */
+  #siren {
+    position: absolute; inset: 0; background: var(--alarm); color: #fff; text-align: center; padding: 24px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    animation: flash 1s steps(1) infinite;
+  }
+  #siren strong { font: 700 clamp(44px, 14vw, 150px)/1.2 var(--round); white-space: nowrap; }
+  #siren span { font: 700 clamp(20px, 5.4vw, 48px)/1.5 var(--round); }
+  @keyframes flash { 0% { background: var(--alarm); color: #fff; } 50% { background: #fff; color: #9b1326; } }
+  @media (prefers-reduced-motion: reduce) { #siren { animation: none; } }
+  #trySound { width: 100%; min-height: 52px; margin-top: 12px; border: 1.5px solid #8b99bd; border-radius: 12px; background: transparent; }
+
   /* 暗くする（焼き付きと発熱を防ぐ） */
   #dim { position: absolute; inset: 0; background: #000; border: 0; width: 100%; color: #56607a; font-size: 13px; }
   #dim span { position: absolute; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); white-space: nowrap; }
@@ -107,7 +119,9 @@
         <label><input type="radio" name="face" value="environment"><b>背面</b><br>画質は上ですが、画面は見えません</label>
       </fieldset>
       <button id="start" type="button">見張りを始める</button>
+      <button id="trySound" type="button">警報音を試す（大きな音が出ます）</button>
       <ul>
+        <li><b>音量を最大にする</b><span>威嚇の音は、iPhone本体の音量で鳴ります。Bluetoothは切ってください。</span></li>
         <li><b>充電ケーブルをつないだままにする</b><span>熱がこもらないよう、ケースは外してください。</span></li>
         <li><b>自動ロックを「なし」にする</b><span>設定 → 画面表示と明るさ → 自動ロック</span></li>
         <li><b>このページを開いたままにする</b><span>別のアプリに切り替えたり画面を消したりすると、見張りが止まります。</span></li>
@@ -132,7 +146,8 @@
   </div>
   <div id="shot" role="status" hidden>人を検知しました<br>写真を記録しています</div>
   <button id="dim" type="button" aria-label="画面を明るくする" hidden><span id="dimText">見張り中</span></button>
-  <div id="welcome" role="status" hidden><strong>おかえりなさい</strong><time id="welcomeTime"></time></div>
+  <div id="welcome" role="status" hidden><strong id="welcomeWord">おかえりなさい</strong><time id="welcomeTime"></time></div>
+  <div id="siren" role="alert" hidden><strong>警報作動中</strong><span>カメラで撮影しています</span></div>
 </section>
 
 <script>
@@ -146,7 +161,7 @@
   var VISIT_END_MS = 20000;   // この時間映らなければ「帰った」とみなす
   var RESHOOT_MS = 15000;     // 警報オンで人が居続ける時に撮り直す間隔
   var SHOTS_PER_VISIT = 5;    // 1回の来訪で撮る最大枚数（警報オンの時）
-  var PING_MS = 10000;        // 警報のオン・オフを確認する間隔
+  var PING_MS = 5000;         // 警報のオン・オフを確認する間隔
   var DIM_AFTER_MS = 60000;   // 触らないまま暗くなるまでの時間
 
   var LIBS = [
@@ -204,6 +219,7 @@
   var armed = null, netFails = 0, badKey = false, camLost = false;
   var visit = null, hits = 0, lastMotion = 0, lastLook = 0, aiErrors = 0;
   var queue = [], pumping = false, sentCount = 0;
+  var sirenOn = true, leaving = false, sirenSec = 30, sirenStop = null, netWhy = '';
   var wakeLock = null, lastTouch = Date.now(), welcomeTimer = 0, shotTimer = 0;
 
   function render() {
@@ -216,7 +232,8 @@
     var w = '';
     if (badKey) w = '接続の鍵が違います。管理ページでカメラのリンクを開き直してください。';
     else if (camLost) w = 'カメラが止まりました。再開しています。直らない時はページを開き直してください。';
-    else if (netFails >= 3) w = '管理ページにつながりません。Wi-Fiを確認してください。撮った写真は、つながり次第送ります。';
+    else if (netFails >= 3) w = '管理ページにつながりません。Wi-Fiを確認してください。撮った写真は、つながり次第送ります。（原因：' + netWhy + '）';
+    else if (sirenOn && !audioReady) w = '今のままでは警報音が鳴りません。画面を1回タップしてください。';
     $('warn').textContent = w;
     $('warn').hidden = !w;
   }
@@ -225,6 +242,77 @@
     if (armed !== null && armed !== v) { visit = null; hits = 0; } // 切り替わったら次の検知から新しく数える
     armed = v;
     render();
+  }
+
+  /* ---- 威嚇の音と画面 ------------------------------------------------ */
+  // 音声ファイルとして鳴らす（消音スイッチの影響を受けにくくするため）
+  var player = new Audio(), audioReady = false, sirenUntil = 0, sirenRunning = false, cycleTimer = 0;
+  player.setAttribute('playsinline', ''); player.preload = 'auto';
+
+  function wav(seconds, sample) {
+    var rate = 22050, n = Math.floor(rate * seconds), v = new DataView(new ArrayBuffer(44 + n * 2)), i;
+    var put = function (at, s) { for (var k = 0; k < s.length; k++) v.setUint8(at + k, s.charCodeAt(k)); };
+    put(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, 'data'); v.setUint32(40, n * 2, true);
+    for (i = 0; i < n; i++) v.setInt16(44 + i * 2, sample(i / rate, rate) * 32000, true);
+    return URL.createObjectURL(new Blob([v], { type: 'audio/wav' }));
+  }
+  var silentUrl = wav(0.1, function () { return 0; }), phase = 0;
+  var sirenUrl = wav(5, function (t, rate) { // 高さが上下するサイレン
+    phase += (1000 + 550 * Math.sin(2 * Math.PI * 1.5 * t)) / rate;
+    return (phase % 1 < 0.5 ? 0.85 : -0.85) * Math.min(1, t * 50, (5 - t) * 50);
+  });
+
+  function unlockAudio() { // iPhoneでは、一度タップされた後でないと音を出せない
+    if (audioReady) return;
+    player.src = silentUrl;
+    player.play().then(function () { audioReady = true; render(); }, function () {});
+    try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+  }
+
+  function say(text) {
+    try {
+      var u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP';
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function cycle() {
+    if (Date.now() >= sirenUntil) { stopSiren(); return; }
+    player.src = sirenUrl;
+    player.play().catch(function () { audioReady = false; render(); });
+    cycleTimer = setTimeout(function () {
+      if (Date.now() >= sirenUntil) { stopSiren(); return; }
+      say('警報が作動しました。カメラで撮影しています。');
+      cycleTimer = setTimeout(cycle, 4000);
+    }, 5000);
+  }
+
+  function startSiren(ms) {
+    sirenUntil = Math.max(sirenUntil, Date.now() + ms);
+    $('welcome').hidden = true; $('siren').hidden = false;
+    if (!sirenRunning) { sirenRunning = true; cycle(); }
+  }
+
+  function stopSiren() {
+    sirenUntil = 0; sirenRunning = false; clearTimeout(cycleTimer);
+    player.pause(); try { speechSynthesis.cancel(); } catch (e) {}
+    $('siren').hidden = true;
+  }
+
+  /** 管理側の「鳴らす・止める」に合わせる */
+  function follow(r) {
+    sirenOn = r.sirenOn; sirenSec = r.sirenSeconds; leaving = r.leaving;
+    if (sirenStop !== null && sirenStop !== r.sirenStop) stopSiren();
+    sirenStop = r.sirenStop;
+    if (r.siren > 0) startSiren(r.siren);
+  }
+
+  function why(e) {
+    return e.name === 'AbortError' ? 'GASから25秒以内に返事がありません'
+      : e.name === 'SyntaxError' ? 'GASから違うページが返りました。デプロイの「アクセスできるユーザー」を「全員」にしてください'
+      : '圏外か、広告ブロックやVPNが通信を止めています';
   }
 
   /* ---- カメラ ------------------------------------------------------- */
@@ -404,8 +492,10 @@
     reacted = isArmed;
     clearTimeout(welcomeTimer); clearTimeout(shotTimer);
     $('welcome').hidden = isArmed !== false;
-    $('shot').hidden = isArmed !== true;
+    $('shot').hidden = isArmed !== true || sirenOn;
+    if (isArmed === true && sirenOn) startSiren(sirenSec * 1000);
     if (isArmed === false) {
+      $('welcomeWord').textContent = leaving ? 'いってらっしゃい' : 'おかえりなさい';
       $('welcomeTime').textContent = clock(Date.now());
       welcomeTimer = setTimeout(function () { $('welcome').hidden = true; }, 8000);
     } else if (isArmed === true) {
@@ -422,6 +512,8 @@
     if (job.stage === 'detect') {
       p = post('detect', { id: job.id, ageMs: age, armedAtCapture: job.armed, thumb: job.thumb }).then(function (r) {
         if (armed !== r.armed) armed = r.armed;
+        if (!r.eventArmed && age < 15000 && !r.siren) stopSiren();
+        follow(r);
         // 直前にオン・オフが切り替わっていた場合は、表示を正しい方に直す
         if (age < 15000 && reacted !== r.eventArmed && queue[queue.length - 1] === job) react(r.eventArmed);
         if (r.wantPhoto) { job.stage = 'save'; job.eventArmed = r.eventArmed; job.tries = 0; }
@@ -434,7 +526,7 @@
     }
     p.then(function () { netFails = 0; return 0; }, function (e) {
       if (e.code === 'key' || e.code === 'cam') { badKey = true; return 0; }
-      if (e.code) { if (++job.tries >= 5) drop(job); } else netFails++;
+      if (e.code) { if (++job.tries >= 5) drop(job); } else { netFails++; netWhy = why(e); }
       return 5000;
     }).then(function (wait) {
       render();
@@ -449,9 +541,10 @@
     post('ping').then(function (r) {
       netFails = 0; badKey = false;
       $('who').textContent = r.name;
+      follow(r);
       setArmed(r.armed); pump();
     }, function (e) {
-      if (e.code === 'key' || e.code === 'cam') badKey = true; else netFails++;
+      if (e.code === 'key' || e.code === 'cam') badKey = true; else { netFails++; netWhy = why(e); }
       render();
     }).then(function () { setTimeout(ping, PING_MS); });
   }
@@ -477,7 +570,12 @@
     }).then(function () { $('start').disabled = false; $('start').textContent = '見張りを始める'; });
   }
 
-  $('start').onclick = function () { start(false); };
+  $('start').onclick = function () { stopSiren(); unlockAudio(); start(false); };
+  $('trySound').onclick = function () {
+    player.src = sirenUrl; player.play().then(function () { audioReady = true; }, function () {});
+    setTimeout(function () { if (!sirenRunning) say('警報が作動しました。カメラで撮影しています。'); }, 5000);
+  };
+  document.addEventListener('click', function () { if (running) unlockAudio(); });
   $('stop').onclick = function () { store.del('watch.running'); location.reload(); };
   $('darken').onclick = function () { $('dim').hidden = false; };
   $('dim').onclick = function () { $('dim').hidden = true; lastTouch = Date.now(); };
