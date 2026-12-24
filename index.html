@@ -2,459 +2,630 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<base target="_top">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#14233f">
-<title>おうち見張り番 | 管理ダッシュボード</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="見張りカメラ">
+<title>見張りカメラ</title>
 <style>
   :root {
-    --navy: #14233f;
-    --navy-2: #20385f;
-    --blue: #3867d6;
-    --blue-soft: #edf3ff;
-    --teal: #0d9488;
-    --teal-soft: #e7f8f5;
-    --amber: #e3a52c;
-    --amber-soft: #fff6df;
-    --red: #c6283d;
-    --red-soft: #fff0f2;
-    --paper: #f3f6fb;
-    --surface: #ffffff;
-    --ink: #17243a;
-    --sub: #64738b;
-    --muted: #8c98aa;
-    --line: #e2e8f1;
-    --shadow: 0 12px 36px rgba(24, 42, 72, .07);
+    --night: #101a2e;
+    --night-2: #172642;
+    --panel: rgba(24, 39, 67, .82);
+    --panel-line: rgba(190, 210, 240, .16);
+    --porch: #f7c96b;
+    --mint: #7de0c3;
+    --mint-deep: #1e806b;
+    --ink: #f4f7fc;
+    --muted: #b8c5d9;
+    --alarm: #d7263d;
     --round: "Hiragino Maru Gothic ProN", "ヒラギノ丸ゴ ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
-    --sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
-    --radius: 20px;
+    --sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
   }
+
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.7 var(--sans); -webkit-text-size-adjust: 100%; }
+  html, body { width: 100%; height: 100%; margin: 0; }
+  body {
+    background: var(--night);
+    color: var(--ink);
+    font: 16px/1.65 var(--sans);
+    overflow: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
   [hidden] { display: none !important; }
-  button, input { font: inherit; color: inherit; }
-  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  button:disabled { cursor: wait; opacity: .62; }
-  :focus-visible { outline: 3px solid #6c91ef; outline-offset: 3px; }
-  a { color: var(--blue); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  h1, h2, h3, p { margin-top: 0; }
-  h1, h2, h3 { font-family: var(--round); }
-  .wrap { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
-  .eyebrow { display: flex; align-items: center; gap: 8px; color: #b7c5de; font-size: 11px; font-weight: 800; letter-spacing: .14em; }
-  .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #59d4bf; box-shadow: 0 0 0 4px rgba(89,212,191,.14); }
-  .section-kicker { display: block; margin-bottom: 4px; color: var(--blue); font-size: 10px; font-weight: 800; letter-spacing: .15em; }
-  .muted { color: var(--sub); }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px; }
 
-  /* ログイン */
-  #login.login-shell {
-    width: min(940px, calc(100% - 40px)); min-height: 560px; margin: min(8vh, 76px) auto;
-    padding: 0; display: grid; grid-template-columns: 1.02fr .98fr; overflow: hidden;
-    background: var(--surface); border: 1px solid rgba(220,228,240,.9); border-radius: 28px; box-shadow: 0 28px 80px rgba(20,35,63,.14);
+  /* 起動・設定画面 */
+  #intro {
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+    padding: calc(22px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(ellipse at 85% 5%, rgba(83, 135, 185, .23), transparent 34%),
+      radial-gradient(ellipse at 0% 75%, rgba(34, 128, 107, .16), transparent 35%),
+      linear-gradient(145deg, #0c1629 0%, #142541 55%, #0d1a30 100%);
   }
-  .login-intro { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 560px; padding: 42px; overflow: hidden; color: #fff; background: radial-gradient(circle at 85% 14%, rgba(82,139,222,.55), transparent 31%), linear-gradient(145deg, #14233f, #203e69 72%, #245b77); }
-  .login-intro::before, .login-intro::after { content: ""; position: absolute; border: 1px solid rgba(255,255,255,.11); border-radius: 50%; pointer-events: none; }
-  .login-intro::before { width: 330px; height: 330px; right: -120px; bottom: -80px; }
-  .login-intro::after { width: 240px; height: 240px; right: -75px; bottom: -35px; }
-  .login-brand, .login-message, .login-foot { position: relative; z-index: 1; }
-  .brand-mark { display: inline-grid; place-items: center; width: 42px; height: 42px; margin-right: 10px; border: 1px solid rgba(255,255,255,.25); border-radius: 14px; background: rgba(255,255,255,.11); font-size: 21px; vertical-align: middle; }
-  .login-brand strong { display: inline-block; font: 700 17px/1.25 var(--round); vertical-align: middle; }
-  .login-brand small { display: block; margin-left: 57px; color: #b7c7df; font-size: 9px; font-weight: 700; letter-spacing: .18em; }
-  .login-message { max-width: 400px; margin: 60px 0; }
-  .login-message .eyebrow { margin-bottom: 18px; }
-  .login-message h1 { margin: 0 0 16px; font-size: clamp(30px, 4vw, 43px); line-height: 1.45; letter-spacing: .02em; }
-  .login-message p { margin: 0; color: #d4deed; font-size: 14px; line-height: 2; }
-  .login-foot { color: #aabbd4; font-size: 11px; }
-  .login-form { align-self: center; width: 100%; max-width: 410px; margin: 0 auto; padding: 52px 48px; }
-  .login-form .form-label-top { margin-bottom: 9px; color: var(--blue); font-size: 11px; font-weight: 800; letter-spacing: .16em; }
-  .login-form h2 { margin: 0 0 9px; font-size: 27px; }
-  .login-form .form-desc { margin: 0 0 30px; color: var(--sub); font-size: 13px; }
-  #login label { display: block; font-weight: 700; }
-  #login input[type=password] { width: 100%; min-height: 54px; margin: 8px 0 15px; padding: 0 15px; border: 1px solid #d2dbea; border-radius: 12px; background: #f9fbfe; transition: border .2s, box-shadow .2s; }
-  #login input[type=password]:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 4px rgba(56,103,214,.12); }
-  #login .keep { display: flex; align-items: center; gap: 9px; margin: 2px 0 23px; color: var(--sub); font-size: 13px; font-weight: 500; }
-  #login .keep input { width: 17px; height: 17px; accent-color: var(--blue); }
-  .primary { min-height: 54px; padding: 0 24px; border: 0; border-radius: 12px; background: linear-gradient(110deg, #2f5dc8, #4779e6); color: #fff; font-weight: 800; box-shadow: 0 9px 20px rgba(56,103,214,.22); transition: transform .2s, box-shadow .2s; }
-  .primary:hover { transform: translateY(-1px); box-shadow: 0 12px 24px rgba(56,103,214,.28); }
-  #login .primary { width: 100%; }
-  .error { color: #a71930; margin: 0 0 12px; font-size: 13px; font-weight: 600; }
-
-  /* アプリ共通ヘッダー */
-  .sitebar { position: relative; z-index: 2; background: #fff; border-bottom: 1px solid var(--line); }
-  .sitebar-inner { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-  .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none !important; }
-  .brand-symbol { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; color: #fff; background: linear-gradient(145deg, #203c68, #2c6680); font-size: 19px; box-shadow: 0 5px 12px rgba(32,60,104,.18); }
-  .brand-name { display: block; font: 700 16px/1.35 var(--round); }
-  .brand-sub { display: block; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .17em; }
-  .topbar-note { display: flex; align-items: center; gap: 8px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 99px; color: var(--sub); background: #fbfcfe; font-size: 12px; font-weight: 700; }
-  .topbar-note::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 4px var(--teal-soft); }
-
-  /* 警戒ステータス */
-  #panel { padding: 30px 0 26px; background: linear-gradient(180deg, #eaf0f8, var(--paper)); transition: background .35s; }
-  #panel.on { background: linear-gradient(180deg, #e5f3f2, var(--paper)); }
-  #panel .hero-card { position: relative; display: grid; grid-template-columns: minmax(0,1fr) 220px; align-items: center; gap: 24px; padding: 34px 38px; overflow: hidden; border-radius: 24px; color: #fff; background: linear-gradient(115deg, #172b4d, #29486f 68%, #315f77); box-shadow: 0 18px 42px rgba(25,48,82,.2); transition: background .35s; }
-  #panel .hero-card::after { content: ""; position: absolute; width: 310px; height: 310px; top: -175px; right: 100px; border: 1px solid rgba(255,255,255,.1); border-radius: 50%; box-shadow: 0 0 0 38px rgba(255,255,255,.025), 0 0 0 78px rgba(255,255,255,.02); pointer-events: none; }
-  #panel.on .hero-card { background: linear-gradient(115deg, #10344a, #145b68 70%, #1c7774); }
-  .hero-main, .hero-control { position: relative; z-index: 1; }
-  #panel h1 { margin: 12px 0 10px; font-size: clamp(30px, 4.4vw, 46px); line-height: 1.25; letter-spacing: .015em; }
-  #stateWord { display: inline-flex; align-items: center; gap: 10px; }
-  #stateWord::before { content: ""; width: 10px; height: 10px; border: 2px solid #f3c65f; border-radius: 50%; background: #f3c65f; box-shadow: 0 0 0 5px rgba(243,198,95,.13); }
-  #panel.on #stateWord::before { border-color: #69e1c9; background: #69e1c9; box-shadow: 0 0 0 5px rgba(105,225,201,.15); }
-  #stateText { max-width: 600px; margin: 0; color: #d4dfef; font-size: 14px; }
-  .hero-foot { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 22px; color: #b5c5dc; font-size: 11px; }
-  .hero-foot span { display: inline-flex; align-items: center; gap: 7px; }
-  .hero-foot span::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: #8ca4c6; }
-  #modeLabel { color: #fff; font-weight: 700; }
-  .hero-control { display: flex; justify-content: center; }
-  .switch-card { width: 100%; max-width: 190px; padding: 18px 14px; border: 1px solid rgba(255,255,255,.17); border-radius: 18px; background: rgba(255,255,255,.09); text-align: center; backdrop-filter: blur(8px); }
-  .switch-caption { display: block; margin-bottom: 12px; color: #d4dfef; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
-  #switch { position: relative; display: block; width: 112px; height: 58px; margin: 0 auto; padding: 0; border: 1px solid rgba(255,255,255,.25); border-radius: 40px; background: rgba(7,17,34,.42); color: #fff; transition: background .25s; }
-  #switch i { position: absolute; top: 5px; left: 5px; width: 46px; height: 46px; border-radius: 50%; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.2); transition: transform .25s; }
-  #switch #switchWord { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); color: #fff; font-size: 11px; font-weight: 900; letter-spacing: .08em; }
-  #panel.on #switch { background: rgba(57,203,174,.26); }
-  #panel.on #switch i { transform: translateX(54px); }
-  #panel.on #switch #switchWord { right: auto; left: 12px; }
-  .switch-help { display: block; margin-top: 11px; color: #c0cde0; font-size: 10px; }
-  .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; margin-top: 16px; }
-  .summary-card { display: flex; align-items: center; gap: 13px; min-height: 82px; padding: 14px 17px; border: 1px solid rgba(222,230,241,.9); border-radius: 16px; background: #fff; box-shadow: 0 5px 18px rgba(25,48,82,.035); }
-  .summary-icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 13px; color: var(--blue); background: var(--blue-soft); font-size: 18px; }
-  .summary-card:nth-child(2) .summary-icon { color: var(--teal); background: var(--teal-soft); }
-  .summary-card:nth-child(3) .summary-icon { color: #b47b16; background: var(--amber-soft); }
-  .summary-card span { display: block; color: var(--sub); font-size: 11px; font-weight: 700; }
-  .summary-card strong { display: block; margin-top: 1px; font-size: 21px; line-height: 1.25; letter-spacing: -.02em; }
-  .summary-card small { color: var(--muted); font-size: 10px; }
-  .camera-status { margin-top: 20px; padding: 17px 20px 18px; border: 1px solid rgba(222,230,241,.9); border-radius: 16px; background: rgba(255,255,255,.83); }
-  .camera-status-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-  .camera-status-head strong { font-size: 12px; }
-  .camera-status-head span { color: var(--muted); font-size: 10px; }
-  #cams { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
-  #cams li { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 5px 11px; border: 1px solid #e5e9f0; border-radius: 99px; color: #68758a; background: #f8f9fc; font-size: 11px; font-weight: 700; }
-  #cams li::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: #a4afbf; }
-  #cams li.live { border-color: #c7ebe4; color: #087d70; background: #edfaf7; }
-  #cams li.live::before { background: #12a58f; box-shadow: 0 0 0 3px rgba(18,165,143,.12); }
-  #cams li.stopped { border-color: #f2d9b5; color: #9a6816; background: #fff8e9; }
-  #cams li.stopped::before { background: #d99a2b; }
-  #cams li.offline { border-color: #f0d4d9; color: #a43b4c; background: #fff5f6; }
-  #cams li.offline::before { background: #cf5367; }
-
-  /* 通知 */
-  .notice { margin: 12px auto 0; }
-  .notice .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 17px; border: 1px solid; border-radius: 13px; }
-  .notice .notice-copy { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; }
-  .notice .notice-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 9px; font-size: 14px; }
-  #offline .wrap { border-color: #f1c8ce; color: #9f2639; background: #fff4f5; }
-  #offline .notice-icon { background: #ffe1e5; }
-  #soundAsk .wrap { border-color: #f1dfae; color: #815c13; background: #fffaf0; }
-  #soundAsk .notice-icon { background: #fff0c9; }
-  #home .wrap { border-color: #bde8dc; color: #087b69; background: #effbf7; }
-  #home .notice-icon { background: #d8f5eb; }
-  .notice button { min-height: 38px; padding: 0 13px; border: 1px solid currentColor; border-radius: 9px; color: inherit; background: #fff; font-size: 11px; font-weight: 800; }
-  #home strong { font: 700 13px/1.5 var(--round); }
-
-  /* メインコンテンツ */
-  .dashboard-main { padding-top: 28px; padding-bottom: 28px; }
-  .content-grid { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(280px,.85fr); align-items: start; gap: 18px; }
-  .section-card { min-width: 0; padding: 23px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
-  .section-card + .section-card { margin-top: 18px; }
-  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
-  .section-head h2 { margin: 0; font-size: 19px; letter-spacing: -.015em; }
-  .section-head p { margin: 4px 0 0; color: var(--sub); font-size: 11px; }
-  .head-title { min-width: 0; }
-  .section-action { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 13px; border: 1px solid #d5e0f3; border-radius: 10px; color: #315fc1; background: #f5f8ff; font-size: 11px; font-weight: 800; white-space: nowrap; }
-  .section-action:hover { background: #eaf0ff; text-decoration: none; }
-  #photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 16px 13px; }
-  .photo { min-width: 0; padding: 8px 8px 10px; border: 1px solid #e8edf4; border-radius: 14px; background: #fff; text-align: left; transition: transform .18s, box-shadow .18s, border-color .18s; }
-  .photo:hover { transform: translateY(-2px); border-color: #cdd9ed; box-shadow: 0 8px 18px rgba(20,35,63,.08); }
-  .photo .frame { display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 9px; background: linear-gradient(135deg,#e8edf5,#dce4ef); }
-  .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .photo time { display: block; margin-top: 9px; color: var(--ink); font-size: 12px; font-weight: 800; line-height: 1.4; }
-  .photo small { display: block; margin-top: 3px; color: var(--sub); font-size: 10px; line-height: 1.5; }
-  .photo.armed { border-color: #f0c7ce; background: #fffafb; }
-  .photo.armed small { color: #ac3145; }
-  #empty { display: flex; align-items: center; gap: 10px; min-height: 82px; margin: 0; padding: 17px; border: 1px dashed #cfd8e6; border-radius: 13px; color: var(--sub); background: #fafcff; font-size: 12px; }
-  #empty::before { content: "▧"; display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; color: #7285a2; background: #edf2f8; font-size: 18px; }
-  #more { margin-top: 17px; }
-  .plain { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border: 1px solid #d7dfeb; border-radius: 10px; color: #465873; background: #fff; font-size: 11px; font-weight: 800; transition: background .15s, border .15s; }
-  .plain:hover { border-color: #b9c9e2; background: #f7f9fd; }
-
-  /* 設定カード */
-  .settings-card .section-head { margin-bottom: 12px; }
-  .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 16px 0; border-top: 1px solid var(--line); }
-  .setting-row:first-of-type { border-top: 0; }
-  .setting-row > span { min-width: 0; font-size: 12px; font-weight: 800; }
-  .setting-row span small { display: block; margin-top: 4px; color: var(--sub); font-size: 10px; font-weight: 400; line-height: 1.6; }
-  .setting-row input[type=checkbox] { width: 23px; height: 23px; flex: none; accent-color: var(--teal); }
-  .setting-row .plain { flex: none; }
-  .setting-note { margin: 5px 0 0; padding: 11px 12px; border-radius: 10px; color: #718097; background: #f6f8fb; font-size: 10px; line-height: 1.7; }
-
-  /* カメラ接続 */
-  .camera-connect { margin-top: 18px; }
-  .connect-intro { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 18px; padding: 13px 15px; border-radius: 12px; color: #526987; background: #f3f7fd; font-size: 11px; }
-  .connect-intro strong { color: var(--ink); }
-  .connect-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; color: var(--blue); background: #e5edff; font-size: 16px; }
-  .url-label { display: block; margin-bottom: 7px; font-size: 11px; font-weight: 800; }
-  #pageForm { display: flex; gap: 9px; margin: 0 0 8px; }
-  #pageForm input { flex: 1; min-width: 0; min-height: 47px; padding: 0 13px; border: 1px solid #d4deeb; border-radius: 10px; outline: 0; background: #fbfcfe; font-size: 12px; }
-  #pageForm input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(56,103,214,.1); }
-  #pageForm button { min-height: 47px; padding: 0 18px; border-color: var(--blue); color: #fff; background: var(--blue); }
-  #pageForm button:hover { background: #2e55b4; }
-  #pageError { margin: 8px 0; }
-  .hint { color: var(--sub); font-size: 10px; line-height: 1.7; }
-  #pageHint { margin: 0 0 15px; }
-  #links { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 13px; margin: 18px 0 0; }
-  #links > div { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcff; }
-  #links h3 { margin: 0 0 11px; font-size: 13px; }
-  #links .qr { display: grid; place-items: center; width: 100%; max-width: 190px; aspect-ratio: 1; margin: 0 auto 12px; padding: 10px; border: 1px solid #e4eaf2; border-radius: 10px; background: #fff; }
-  #links .qr svg, #links .qr img { display: block; width: 100%; height: 100%; }
-  #links .do { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  #links .do a { display: inline-flex; align-items: center; min-height: 36px; font-size: 11px; font-weight: 800; }
-  #links .do button { min-height: 36px; padding: 0 10px; font-size: 10px; }
-  footer { padding: 8px 0 34px; text-align: center; }
-  .footer-note { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 99px; color: #728097; background: #e9eef6; font-size: 10px; }
-  .footer-note::before { content: "ⓘ"; font-size: 13px; }
-
-  /* 緊急警報 */
-  #alert { position: fixed; inset: 0; z-index: 30; overflow: auto; color: #fff; background: #b91f36; }
-  #alert.pulse { animation: pulse 1s steps(2, jump-none) infinite; }
-  @keyframes pulse { from { background: #bf243b; } to { background: #7d1024; } }
-  #alert .wrap { display: flex; flex-direction: column; justify-content: center; gap: 15px; width: min(680px, calc(100% - 36px)); min-height: 100%; padding-top: 28px; padding-bottom: 28px; }
-  .alert-mark { display: grid; place-items: center; width: 58px; height: 58px; border: 1px solid rgba(255,255,255,.35); border-radius: 18px; background: rgba(255,255,255,.13); font-size: 29px; }
-  #alert h1 { margin: 0; font-size: clamp(32px, 8vw, 54px); line-height: 1.25; }
-  #alert p { margin: 0; color: #ffe5e9; font-size: 15px; }
-  #alert img { display: block; width: 100%; max-height: 46vh; object-fit: contain; border: 1px solid rgba(255,255,255,.25); border-radius: 15px; background: #160c10; }
-  #alert button { min-height: 56px; border: 0; border-radius: 12px; color: #8e1329; background: #fff; font: 800 16px/1.3 var(--round); box-shadow: 0 7px 18px rgba(60,0,12,.17); }
-  #alert .quiet { border: 1px solid rgba(255,255,255,.65); color: #fff; background: transparent; box-shadow: none; }
-
-  /* 写真拡大 */
-  #viewer { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; padding: 14px; color: #fff; background: rgba(9,16,29,.97); }
-  .viewer-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 3px 12px; }
-  #viewerText { color: #dbe4f2; font-size: 12px; }
-  #viewer img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
-  #viewer button { min-height: 40px; padding: 0 16px; border: 1px solid rgba(255,255,255,.6); border-radius: 10px; color: #fff; background: transparent; font-size: 11px; font-weight: 700; }
-
-  @media (max-width: 760px) {
-    .wrap { width: min(100% - 32px, 600px); }
-    #login.login-shell { width: min(520px, calc(100% - 28px)); min-height: auto; margin: 24px auto; grid-template-columns: 1fr; border-radius: 22px; }
-    .login-intro { min-height: 220px; padding: 25px 25px 22px; }
-    .login-message { margin: 27px 0 12px; }
-    .login-message h1 { margin-bottom: 8px; font-size: 28px; }
-    .login-message p { font-size: 12px; }
-    .login-foot { display: none; }
-    .login-form { max-width: none; padding: 30px 25px 32px; }
-    .login-form h2 { font-size: 23px; }
-    .sitebar-inner { min-height: 64px; }
-    .topbar-note { padding: 7px 10px; font-size: 10px; }
-    #panel { padding: 18px 0 18px; }
-    #panel .hero-card { grid-template-columns: minmax(0,1fr) 116px; gap: 12px; padding: 24px 20px; border-radius: 19px; }
-    #panel h1 { font-size: clamp(26px, 6.5vw, 36px); }
-    #stateText { font-size: 12px; line-height: 1.8; }
-    .hero-foot { margin-top: 15px; font-size: 9px; }
-    .switch-card { padding: 13px 7px; border-radius: 15px; }
-    .switch-caption { font-size: 10px; }
-    #switch { width: 88px; height: 50px; }
-    #switch i { top: 4px; left: 4px; width: 40px; height: 40px; }
-    #panel.on #switch i { transform: translateX(38px); }
-    #switch #switchWord { right: 8px; font-size: 10px; }
-    #panel.on #switch #switchWord { left: 8px; }
-    .switch-help { font-size: 9px; }
-    .summary-grid { gap: 8px; margin-top: 10px; }
-    .summary-card { min-height: 76px; gap: 8px; padding: 10px; border-radius: 13px; }
-    .summary-icon { width: 32px; height: 32px; border-radius: 10px; font-size: 14px; }
-    .summary-card span { font-size: 9px; }
-    .summary-card strong { font-size: 17px; }
-    .summary-card small { font-size: 8px; }
-    .camera-status { margin-top: 10px; padding: 13px; border-radius: 13px; }
-    .camera-status-head { margin-bottom: 9px; }
-    .camera-status-head strong { font-size: 11px; }
-    #cams { gap: 6px; }
-    #cams li { min-height: 29px; padding: 4px 8px; font-size: 9px; }
-    .notice { margin-top: 9px; }
-    .notice .wrap { align-items: flex-start; padding: 11px 12px; border-radius: 11px; }
-    .notice .notice-copy { gap: 8px; font-size: 10px; }
-    .notice .notice-icon { width: 25px; height: 25px; }
-    .notice button { min-height: 34px; padding: 0 9px; font-size: 9px; }
-    .dashboard-main { padding-top: 17px; }
-    .content-grid { grid-template-columns: 1fr; gap: 13px; }
-    .section-card { padding: 17px; border-radius: 16px; }
-    .section-card + .section-card { margin-top: 13px; }
-    .section-head { margin-bottom: 13px; }
-    .section-head h2 { font-size: 17px; }
-    .section-head p { font-size: 10px; }
-    .section-action { min-height: 35px; padding: 0 10px; font-size: 10px; }
-    #photos { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
-    .photo { padding: 6px 6px 8px; border-radius: 11px; }
-    .photo time { font-size: 11px; }
-    .photo small { font-size: 9px; }
-    .setting-row { padding: 13px 0; }
-    .setting-row > span { font-size: 11px; }
-    .setting-row span small { font-size: 9px; }
-    .setting-row .plain { min-height: 36px; padding: 0 10px; font-size: 10px; }
-    #pageForm { flex-direction: column; }
-    #pageForm button { width: 100%; }
-    #links { grid-template-columns: 1fr; }
-    #links > div { padding: 14px; }
-    #links .qr { max-width: 180px; }
-    footer { padding-bottom: 24px; }
+  #intro .inner { width: min(100%, 720px); margin: 0 auto; }
+  .brand-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: clamp(28px, 6vh, 58px);
+    color: #c5d3e7;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .16em;
   }
-  @media (max-width: 390px) {
-    .wrap { width: calc(100% - 24px); }
-    #panel .hero-card { grid-template-columns: minmax(0,1fr) 96px; padding: 20px 14px; }
-    #panel h1 { font-size: 25px; }
-    .switch-card { padding: 11px 4px; }
-    #switch { width: 80px; height: 46px; }
-    #switch i { width: 36px; height: 36px; }
-    #panel.on #switch i { transform: translateX(34px); }
-    .summary-card { flex-direction: column; align-items: flex-start; gap: 4px; }
-    .summary-icon { display: none; }
-    .summary-card strong { font-size: 16px; }
-    .topbar-note { max-width: 112px; white-space: nowrap; }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    display: inline-grid;
+    place-items: center;
+    border: 1px solid rgba(125, 224, 195, .55);
+    border-radius: 11px;
+    color: var(--mint);
+    background: rgba(125, 224, 195, .1);
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+  .private-label {
+    margin-left: auto;
+    padding: 5px 9px;
+    border: 1px solid rgba(190, 210, 240, .22);
+    border-radius: 999px;
+    color: #d4dfef;
+    font-size: 10px;
+    letter-spacing: .08em;
+    white-space: nowrap;
+  }
+  .intro-hero { margin-bottom: 26px; }
+  .eyebrow {
+    margin-bottom: 10px;
+    color: var(--mint);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .2em;
+  }
+  h1 {
+    margin: 0 0 12px;
+    font: 800 clamp(34px, 8vw, 54px)/1.2 var(--round);
+    letter-spacing: -.04em;
+  }
+  #intro p { color: var(--muted); margin: 0 0 16px; }
+  #lead { max-width: 42em; font-size: 15px; }
+  .feature-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .feature-tags span {
+    padding: 6px 10px;
+    border: 1px solid rgba(190, 210, 240, .18);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .045);
+    color: #dce6f4;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  #introError {
+    margin: 0 0 18px;
+    padding: 13px 15px;
+    border: 1px solid rgba(255, 170, 179, .5);
+    border-radius: 14px;
+    background: rgba(255, 235, 238, .98);
+    color: #8f1025;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .16);
+  }
+  #ready {
+    padding: clamp(18px, 4vw, 28px);
+    border: 1px solid var(--panel-line);
+    border-radius: 24px;
+    background: linear-gradient(145deg, rgba(35, 54, 86, .93), rgba(22, 37, 64, .94));
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .25);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  .section-heading {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 18px;
+  }
+  .section-number {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(125, 224, 195, .4);
+    border-radius: 12px;
+    background: rgba(125, 224, 195, .1);
+    color: var(--mint);
+    font-size: 12px;
+    font-weight: 900;
+  }
+  .section-heading h2 {
+    margin: 0;
+    font: 700 18px/1.4 var(--round);
+  }
+  .section-heading p {
+    margin: 2px 0 0 !important;
+    color: #aebdd3 !important;
+    font-size: 12px;
+  }
+  .choice {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+    margin: 0 0 18px;
+    padding: 0;
+    border: 0;
+  }
+  .choice legend {
+    width: 100%;
+    padding: 0 0 10px;
+    color: #eaf1fa;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .choice label {
+    position: relative;
+    min-width: 0;
+    min-height: 112px;
+    padding: 16px 14px 14px 42px;
+    border: 1.5px solid rgba(185, 204, 231, .25);
+    border-radius: 16px;
+    background: rgba(9, 21, 39, .35);
+    color: #dce6f4;
+    font-size: 12px;
+    line-height: 1.55;
+    transition: border-color .2s, background .2s, transform .2s;
+  }
+  .choice label:has(input:checked) {
+    border-color: var(--mint);
+    background: rgba(65, 151, 129, .18);
+    box-shadow: inset 0 0 0 1px rgba(125, 224, 195, .18), 0 8px 22px rgba(0, 0, 0, .12);
+  }
+  .choice label:has(input:checked)::after {
+    content: "選択中";
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    color: var(--mint);
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .choice input {
+    position: absolute;
+    top: 18px;
+    left: 15px;
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--mint);
+  }
+  .choice b { display: block; margin-bottom: 5px; color: #fff; font-size: 15px; }
+  .actions { display: grid; gap: 10px; }
+  #start {
+    width: 100%;
+    min-height: 60px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 15px;
+    background: linear-gradient(135deg, #8af0cf, #61d4b2);
+    color: #0c2a26;
+    box-shadow: 0 10px 28px rgba(67, 197, 159, .2);
+    font: 800 17px/1.3 var(--round);
+    transition: transform .15s, filter .15s, opacity .15s;
+  }
+  #start:active { transform: translateY(1px) scale(.99); filter: brightness(.96); }
+  #start:disabled { opacity: .55; cursor: wait; }
+  #trySound {
+    width: 100%;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 16px;
+    border: 1px solid rgba(190, 210, 240, .25);
+    border-radius: 13px;
+    background: rgba(255, 255, 255, .04);
+    color: #e5edf8;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .tips-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 25px 0 10px;
+    color: #eaf1fa;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .tips-title::before {
+    content: "";
+    width: 4px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--porch);
+  }
+  #intro ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: tips;
+  }
+  #intro li {
+    position: relative;
+    min-width: 0;
+    padding: 13px 12px 13px 42px;
+    border: 1px solid rgba(190, 210, 240, .14);
+    border-radius: 13px;
+    background: rgba(6, 17, 33, .24);
+    counter-increment: tips;
+  }
+  #intro li::before {
+    content: "0" counter(tips);
+    position: absolute;
+    left: 12px;
+    top: 14px;
+    color: var(--mint);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .04em;
+  }
+  #intro li b { display: block; margin-bottom: 3px; color: #f4f7fc; font-size: 12px; }
+  #intro li span { display: block; color: #aebdd3; font-size: 11px; line-height: 1.55; }
+
+  /* 見張り中のライブ画面 */
+  #live {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #03070d;
+    isolation: isolate;
+  }
+  video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #03070d;
+  }
+  #bar {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: calc(13px + env(safe-area-inset-top)) 16px 14px;
+    border-bottom: 1px solid rgba(220, 235, 255, .13);
+    background: linear-gradient(180deg, rgba(8, 17, 31, .94), rgba(12, 24, 43, .78));
+    box-shadow: 0 10px 35px rgba(0, 0, 0, .18);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  #bar .txt { flex: 1; min-width: 0; }
+  #bar .who {
+    overflow: hidden;
+    color: #fff;
+    font: 800 16px/1.35 var(--round);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #bar .info {
+    margin-top: 4px;
+    color: #c1cde0;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  #bar button, #foot button {
+    flex: none;
+    min-height: 44px;
+    padding: 0 15px;
+    border: 1px solid rgba(210, 226, 249, .3);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .08);
+    color: #f4f7fc;
+    font-size: 12px;
+    font-weight: 800;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  #bar button { border-color: rgba(255, 255, 255, .2); }
+  #bar button:active, #foot button:active { background: rgba(255, 255, 255, .18); }
+  #foot {
+    position: absolute;
+    z-index: 2;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    border-top: 1px solid rgba(220, 235, 255, .13);
+    background: linear-gradient(0deg, rgba(8, 17, 31, .96), rgba(12, 24, 43, .78));
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  #seen {
+    flex: 1;
+    min-width: 0;
+    color: #d7e1ef;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  #darken { min-height: 46px !important; }
+  #warn {
+    position: absolute;
+    z-index: 4;
+    left: 14px;
+    right: 14px;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    padding: 13px 15px;
+    border: 1px solid rgba(255, 255, 255, .35);
+    border-radius: 14px;
+    background: rgba(255, 246, 226, .97);
+    color: #7b3011;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, .28);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.55;
+  }
+  #shot {
+    position: absolute;
+    z-index: 3;
+    left: 14px;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 22px 18px;
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(215, 38, 61, .96), rgba(151, 20, 44, .96));
+    color: #fff;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .35);
+    text-align: center;
+    font: 800 18px/1.6 var(--round);
+  }
+
+  /* 警報 */
+  #siren {
+    position: absolute;
+    z-index: 8;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 28px 22px;
+    background: var(--alarm);
+    color: #fff;
+    text-align: center;
+    animation: flash 1s steps(1) infinite;
+  }
+  #siren::before {
+    content: "SECURITY ALERT";
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .25em;
+  }
+  #siren strong {
+    max-width: 100%;
+    font: 900 clamp(38px, 12vw, 112px)/1.15 var(--round);
+    overflow-wrap: anywhere;
+  }
+  #siren span {
+    font: 700 clamp(16px, 4.5vw, 25px)/1.5 var(--round);
+  }
+  @keyframes flash {
+    0% { background: #c91f3b; color: #fff; }
+    50% { background: #fff; color: #a4142b; }
+  }
+
+  /* 暗転：タップすると元の映像に戻る */
+  #dim {
+    position: absolute;
+    z-index: 7;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    background: #000;
+    color: #64718a;
+    font-size: 12px;
+  }
+  #dim span {
+    position: absolute;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    padding: 8px 13px;
+    border: 1px solid #202a3c;
+    border-radius: 999px;
+    background: #080d16;
+    color: #7f8ca3;
+    white-space: nowrap;
+  }
+
+  /* 警報オフ時の来訪表示 */
+  #welcome {
+    position: absolute;
+    z-index: 6;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background:
+      radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .55), transparent 36%),
+      linear-gradient(145deg, #ffdf91, #f4bd59);
+    color: #292c35;
+    text-align: center;
+  }
+  #welcome::before {
+    content: "HOME WATCH";
+    margin-bottom: 22px;
+    color: rgba(41, 44, 53, .6);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .24em;
+  }
+  #welcome strong {
+    max-width: 100%;
+    font: 900 clamp(34px, 10vw, 96px)/1.2 var(--round);
+    letter-spacing: -.04em;
+    overflow-wrap: anywhere;
+  }
+  #welcome time {
+    display: inline-block;
+    margin-top: 14px;
+    color: rgba(41, 44, 53, .72);
+    font: 700 clamp(17px, 4vw, 28px)/1.4 var(--round);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 560px) {
+    #intro { padding-left: 16px; padding-right: 16px; }
+    .brand-line { margin-bottom: 32px; font-size: 10px; }
+    .private-label { font-size: 9px; }
+    #ready { border-radius: 20px; }
+    .choice { gap: 8px; }
+    .choice label { min-height: 120px; padding: 42px 10px 12px; }
+    .choice input { top: 14px; left: 12px; }
+    .choice label:has(input:checked)::after { top: 15px; right: 10px; }
+    #intro ul { grid-template-columns: 1fr; gap: 8px; }
+    #intro li { padding-top: 11px; padding-bottom: 11px; }
+    #intro li::before { top: 12px; }
+    #bar { gap: 9px; padding-left: 12px; padding-right: 12px; }
+    #bar .who { font-size: 14px; }
+    #bar .info { max-width: 48ch; font-size: 10px; }
+    #bar button, #foot button { padding: 0 12px; font-size: 11px; }
+    #foot { gap: 8px; padding-left: 12px; padding-right: 12px; }
+    #seen { font-size: 11px; }
+  }
+  @media (max-width: 360px) {
+    .brand-line { letter-spacing: .1em; }
+    .private-label { display: none; }
+    .choice label { font-size: 11px; }
+    #darken { max-width: 118px; white-space: normal; line-height: 1.25; }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #intro { padding-top: calc(12px + env(safe-area-inset-top)); }
+    .brand-line { margin-bottom: 14px; }
+    .intro-hero { margin-bottom: 14px; }
+    #ready { padding: 14px; }
+    #intro ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #bar { padding-top: calc(7px + env(safe-area-inset-top)); padding-bottom: 7px; }
+    #foot { padding-top: 7px; padding-bottom: calc(7px + env(safe-area-inset-bottom)); }
   }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    #siren { animation: none; }
   }
 </style>
 </head>
 <body>
 
-<form id="login" class="login-shell">
-  <div class="login-intro">
-    <div class="login-brand"><span class="brand-mark">⌂</span><strong>おうち見張り番</strong><small>HOME SECURITY SYSTEM</small></div>
-    <div class="login-message">
-      <div class="eyebrow">SAFE HOME, PEACE OF MIND</div>
-      <h1>大切なおうちを、<br>いつでも見守る。</h1>
-      <p>カメラの状態や来訪記録、警戒モードをひとつの画面で確認できます。</p>
+<main id="intro">
+  <div class="inner">
+    <div class="brand-line">
+      <span class="brand-mark" aria-hidden="true">⌂</span>
+      <span>HOME WATCH / CAMERA</span>
+      <span class="private-label">PRIVATE SECURITY</span>
     </div>
-    <div class="login-foot">SECURE ACCESS · ADMINISTRATOR ONLY</div>
-  </div>
-  <div class="login-form">
-    <div class="form-label-top">ADMIN LOGIN</div>
-    <h2>管理ページへログイン</h2>
-    <p class="form-desc">登録済みの管理パスワードを入力してください。</p>
-    <p class="error" id="loginError" role="alert" hidden></p>
-    <label for="pw">管理パスワード</label>
-    <input id="pw" type="password" autocomplete="current-password" placeholder="パスワードを入力" required>
-    <label class="keep"><input id="keep" type="checkbox"> この端末では次回から入力を省略する</label>
-    <button class="primary" id="enter" type="submit">管理ダッシュボードを開く　›</button>
-  </div>
-</form>
 
-<div id="app" hidden>
-  <div class="sitebar">
-    <div class="wrap sitebar-inner">
-      <a class="brand" href="#" aria-label="おうち見張り番">
-        <span class="brand-symbol">⌂</span>
-        <span><span class="brand-name">おうち見張り番</span><span class="brand-sub">HOME SECURITY DASHBOARD</span></span>
-      </a>
-      <span class="topbar-note">管理ダッシュボード</span>
+    <div class="intro-hero">
+      <div class="eyebrow">SMART HOME SECURITY</div>
+      <h1 id="title">見張りカメラ</h1>
+      <p id="lead">人が映った時だけ写真を撮り、管理ページへ知らせます。</p>
+      <div class="feature-tags" aria-hidden="true">
+        <span>人物を自動検知</span>
+        <span>写真を自動記録</span>
+        <span>管理画面と連携</span>
+      </div>
     </div>
-  </div>
 
-  <header id="panel">
-    <div class="wrap">
-      <div class="hero-card">
-        <div class="hero-main">
-          <div class="eyebrow">HOME SECURITY STATUS</div>
-          <h1>警戒システム<br><span id="stateWord">解除中</span></h1>
-          <p id="stateText"></p>
-          <div class="hero-foot"><span id="modeLabel">状態を確認しています</span><span>約4秒ごとに自動更新</span></div>
-        </div>
-        <div class="hero-control">
-          <div class="switch-card">
-            <span class="switch-caption">警戒モード</span>
-            <button id="switch" type="button" role="switch" aria-checked="false" aria-label="警報システム">
-              <i></i><span id="switchWord">OFF</span>
-            </button>
-            <small class="switch-help">タップして切り替え</small>
-          </div>
+    <p id="introError" role="alert" hidden></p>
+
+    <div id="ready">
+      <div class="section-heading">
+        <span class="section-number">01</span>
+        <div>
+          <h2>カメラを設定</h2>
+          <p>設置する向きに合わせて選択してください。</p>
         </div>
       </div>
 
-      <div class="summary-grid" aria-label="現在の状況">
-        <div class="summary-card"><span class="summary-icon">◉</span><div><span>カメラ接続中</span><strong id="cameraCount">-- / --</strong><small>オンライン台数</small></div></div>
-        <div class="summary-card"><span class="summary-icon">▧</span><div><span>写真の記録</span><strong id="recordCount">-- 件</strong><small>保存されている記録</small></div></div>
-        <div class="summary-card"><span class="summary-icon">⌁</span><div><span>確認間隔</span><strong>4秒</strong><small>警報状態を自動確認</small></div></div>
+      <fieldset class="choice">
+        <legend>使用するカメラ</legend>
+        <label><input type="radio" name="face" value="user" checked><b>画面側カメラ</b>来た人に「おかえりなさい」が見えます</label>
+        <label><input type="radio" name="face" value="environment"><b>背面カメラ</b>画質を優先する場合はこちら。画面表示は見えません</label>
+      </fieldset>
+
+      <div class="actions">
+        <button id="start" type="button">見張りを開始する　›</button>
+        <button id="trySound" type="button">♪　警報音を試す（大きな音が出ます）</button>
       </div>
 
-      <div class="camera-status">
-        <div class="camera-status-head"><strong>接続カメラの状態</strong><span>各カメラの接続状況</span></div>
-        <ul id="cams"></ul>
-      </div>
+      <div class="tips-title">起動前に確認してください</div>
+      <ul>
+        <li><b>本体の音量を上げる</b><span>警報音はiPhone本体から鳴ります。Bluetoothは切ってください。</span></li>
+        <li><b>充電しながら使用する</b><span>長時間の利用では充電ケーブルを接続し、熱がこもらないようケースを外してください。</span></li>
+        <li><b>自動ロックをオフにする</b><span>設定 → 画面表示と明るさ → 自動ロック から変更します。</span></li>
+        <li><b>この画面を開いたままにする</b><span>別のアプリに切り替えたり画面を消すと、検知が止まる場合があります。</span></li>
+      </ul>
     </div>
-  </header>
-
-  <div class="notice" id="offline" role="alert" hidden><div class="wrap">
-    <div class="notice-copy"><span class="notice-icon">!</span><span>通信が途切れています。現在、警報状態を確認できません。</span></div><a id="reopen" href="#">ページを開き直す</a>
-  </div></div>
-  <div class="notice" id="soundAsk" hidden><div class="wrap">
-    <div class="notice-copy"><span class="notice-icon">♫</span><span>この端末で警報音を鳴らすには、音声を有効にしてください。</span></div><button id="soundOn" type="button">音を有効にする</button>
-  </div></div>
-  <div class="notice" id="home" role="status" hidden><div class="wrap">
-    <div class="notice-copy"><span class="notice-icon">✓</span><strong>おかえりなさい</strong><span id="homeText"></span></div>
-  </div></div>
-
-  <main class="wrap dashboard-main">
-    <div class="content-grid">
-      <section class="section-card">
-        <div class="section-head">
-          <div class="head-title"><span class="section-kicker">VISITOR HISTORY</span><h2>来訪した人の写真</h2><p>カメラが検知したときの写真を新しい順に表示します。</p></div>
-          <a id="slides" class="section-action" target="_blank" rel="noopener">一覧で見る ↗</a>
-        </div>
-        <p id="empty">記録を読み込んでいます。</p>
-        <div id="photos"></div>
-        <button id="more" class="plain" type="button" hidden>以前の写真をさらに表示</button>
-      </section>
-
-      <section class="section-card settings-card">
-        <div class="section-head"><div class="head-title"><span class="section-kicker">PREFERENCES</span><h2>基本設定</h2><p>見守り方や警報音を調整できます。</p></div></div>
-        <label class="setting-row"><span>警戒モード解除中も写真を保存<small>オフにすると、解除中は写真を残さず「おかえりなさい」の表示のみになります。</small></span><input type="checkbox" id="saveOff"></label>
-        <div class="setting-row"><span>警報音のテスト<small>実際に音を鳴らして、端末の音量を確認します。</small></span><button class="plain" id="testSound" type="button">音をテスト</button></div>
-        <p class="setting-note">iPhoneでは、消音モードを解除してください。ブラウザを閉じている間や、端末の省電力状態では警報が届かない場合があります。</p>
-      </section>
-    </div>
-
-    <section class="section-card camera-connect">
-      <div class="section-head"><div class="head-title"><span class="section-kicker">CAMERA CONNECTION</span><h2>カメラを追加・接続する</h2><p>カメラとして使うiPhoneからQRコードを読み取ってください。</p></div></div>
-      <div class="connect-intro"><span class="connect-icon">▦</span><span><strong>接続方法</strong><br>カメラ画面のURLを登録すると、端末ごとのQRコードと専用リンクが表示されます。</span></div>
-      <label class="url-label" for="pageUrl">カメラ画面のURL（GitHub Pages）</label>
-      <form id="pageForm">
-        <input id="pageUrl" type="url" inputmode="url" placeholder="https://ユーザー名.github.io/home-camera/">
-        <button class="plain" type="submit">URLを保存する</button>
-      </form>
-      <p class="error" id="pageError" role="alert" hidden></p>
-      <p class="hint" id="pageHint">URLを保存すると、登録済みカメラごとのQRコードが表示されます。</p>
-      <div id="links"></div>
-    </section>
-
-    <footer><span class="footer-note">このページを開いている間、警報状態を定期的に確認します。</span></footer>
-  </main>
-</div>
-
-<div id="viewer" role="dialog" aria-modal="true" aria-label="写真の拡大表示" hidden>
-  <div class="viewer-top"><span id="viewerText"></span><button id="viewerClose" type="button">閉じる ✕</button></div>
-  <img id="viewerImg" alt="来訪時の写真">
-</div>
-
-<div id="alert" role="alertdialog" aria-modal="true" aria-labelledby="alertTitle" hidden>
-  <div class="wrap">
-    <div class="alert-mark">!</div>
-    <div class="eyebrow">SECURITY ALERT</div>
-    <h1 id="alertTitle">人を検知しました</h1>
-    <p id="alertText"></p>
-    <img id="alertImg" alt="検知した時の写真" hidden>
-    <button id="ack" type="button">確認した・警報を停止する</button>
-    <button id="mute" class="quiet" type="button">音だけ停止する</button>
   </div>
-</div>
+</main>
 
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"
-  integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" async></script>
+<section id="live" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <div id="bar">
+    <div class="txt">
+      <div class="who" id="who"></div>
+      <div class="info" id="info">準備しています</div>
+    </div>
+    <button id="stop" type="button">止める</button>
+  </div>
+  <div id="warn" role="alert" hidden></div>
+  <div id="foot">
+    <div id="seen">まだ誰も来ていません</div>
+    <button id="darken" type="button">画面を暗くする</button>
+  </div>
+  <div id="shot" role="status" hidden>人を検知しました<br>写真を記録しています</div>
+  <button id="dim" type="button" aria-label="画面を明るくする" hidden><span id="dimText">見張り中</span></button>
+  <div id="welcome" role="status" hidden><strong id="welcomeWord">おかえりなさい</strong><time id="welcomeTime"></time></div>
+  <div id="siren" role="alert" hidden><strong>警報作動中</strong><span>カメラで撮影しています</span></div>
+</section>
+
 <script>
 (function () {
   'use strict';
-  var POLL_MS = 4000;       // 警報を確認する間隔
-  var LOST_MS = 45000;      // カメラからこの時間連絡が無ければ「応答なし」
-  var PAGE = 12;            // 一度に並べる写真の数
+
+  /* ---- 調整できる値 ------------------------------------------------ */
+  var SCORE_SURE = 0.75;      // この確からしさ以上なら1回で「人」と判断
+  var SCORE_MAYBE = 0.5;      // これ以上が2回続いたら「人」と判断
+  var LOOK_EVERY_MS = 400;    // 画面を調べる間隔
+  var VISIT_END_MS = 20000;   // この時間映らなければ「帰った」とみなす
+  var RESHOOT_MS = 15000;     // 警報オンで人が居続ける時に撮り直す間隔
+  var SHOTS_PER_VISIT = 5;    // 1回の来訪で撮る最大枚数（警報オンの時）
+  var PING_MS = 5000;         // 警報のオン・オフを確認する間隔
+  var DIM_AFTER_MS = 60000;   // 触らないまま暗くなるまでの時間
+
+  var LIBS = [
+    ['https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js',
+      'sha384-vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre'],
+    ['https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js',
+      'sha384-7qLdgfEQyO9ZQi9ArRHigK+IBto4XPk468jAqc+fnsXaZIcMAhQeLwzggRK7aESl']
+  ];
 
   var $ = function (id) { return document.getElementById(id); };
   var store = {
@@ -463,290 +634,428 @@
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
 
-  var password = '', st = null, events = {}, historyLoaded = false, shown = PAGE;
-  var pics = {}, wanted = {}, asking = false, fails = 0, busy = 0, seq = 0, linksKey = '';
-  var alertKey = '', muted = false, homeSeen = null, homeTimer = 0;
+  /* ---- 接続情報（管理ページで作ったリンクに入っている） --------------- */
+  var link = null;
+  function readLink() {
+    var raw = location.hash.length > 1 ? location.hash.slice(1) : (store.get('watch.link') || '');
+    var p = new URLSearchParams(raw);
+    var api = p.get('api') || '';
+    // 写真の送り先は Google Apps Script だけに限る
+    if (!/^https:\/\/script\.google\.com\/(a\/)?(macros\/)?[\w.\-\/]*s\/[\w-]+\/exec$/.test(api)) return null;
+    if (!p.get('key') || !p.get('cam')) return null;
+    store.set('watch.link', raw);
+    return { api: api, key: p.get('key'), cam: p.get('cam') };
+  }
 
-  function call(action, args) {
+  function showIntroError(text) {
+    $('introError').textContent = text;
+    $('introError').hidden = !text;
+  }
+
+  /* ---- 通信 --------------------------------------------------------- */
+  function post(action, body, timeoutMs) {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, timeoutMs || 25000);
+    var data = Object.assign({ key: link.key, cam: link.cam, mode: camLost ? 'stopped' : model ? 'ai' : 'motion', action: action }, body || {});
+    return fetch(link.api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // GAS で CORS エラーを避けるため
+      body: JSON.stringify(data),
+      signal: ctl.signal
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      clearTimeout(timer);
+      if (!r.ok) { var e = new Error(r.message || r.error); e.code = r.error; throw e; }
+      return r;
+    }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  /* ---- 状態 --------------------------------------------------------- */
+  var video = $('video');
+  var running = false, stream = null, model = null, modelState = 'loading';
+  var armed = null, netFails = 0, badKey = false, camLost = false;
+  var visit = null, hits = 0, lastMotion = 0, lastLook = 0, aiErrors = 0;
+  var queue = [], pumping = false, sentCount = 0;
+  var sirenOn = true, leaving = false, sirenSec = 30, sirenStop = null, netWhy = '';
+  var wakeLock = null, lastTouch = Date.now(), welcomeTimer = 0, shotTimer = 0;
+
+  function render() {
+    var state = armed === null ? '管理ページに接続しています' : armed ? '警報システム オン' : '警報システム オフ';
+    var how = modelState === 'loading' ? '人物検知を準備しています'
+      : modelState === 'ai' ? '人を見分けて撮影します'
+      : '簡易モード：動くものすべてに反応します';
+    $('info').textContent = state + '。' + how;
+    $('dimText').textContent = armed ? '見張り中（警報オン）' : '見張り中';
+    var w = '';
+    if (badKey) w = '接続の鍵が違います。管理ページでカメラのリンクを開き直してください。';
+    else if (camLost) w = 'カメラが止まりました。再開しています。直らない時はページを開き直してください。';
+    else if (netFails >= 3) w = '管理ページにつながりません。Wi-Fiを確認してください。撮った写真は、つながり次第送ります。（原因：' + netWhy + '）';
+    else if (sirenOn && !audioReady) w = '今のままでは警報音が鳴りません。画面を1回タップしてください。';
+    $('warn').textContent = w;
+    $('warn').hidden = !w;
+  }
+
+  function setArmed(v) {
+    if (armed !== null && armed !== v) { visit = null; hits = 0; } // 切り替わったら次の検知から新しく数える
+    armed = v;
+    render();
+  }
+
+  /* ---- 威嚇の音と画面 ------------------------------------------------ */
+  // 音声ファイルとして鳴らす（消音スイッチの影響を受けにくくするため）
+  var player = new Audio(), audioReady = false, sirenUntil = 0, sirenRunning = false, cycleTimer = 0;
+  player.setAttribute('playsinline', ''); player.preload = 'auto';
+
+  function wav(seconds, sample) {
+    var rate = 22050, n = Math.floor(rate * seconds), v = new DataView(new ArrayBuffer(44 + n * 2)), i;
+    var put = function (at, s) { for (var k = 0; k < s.length; k++) v.setUint8(at + k, s.charCodeAt(k)); };
+    put(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, 'data'); v.setUint32(40, n * 2, true);
+    for (i = 0; i < n; i++) v.setInt16(44 + i * 2, sample(i / rate, rate) * 32000, true);
+    return URL.createObjectURL(new Blob([v], { type: 'audio/wav' }));
+  }
+  var silentUrl = wav(0.1, function () { return 0; }), phase = 0;
+  var sirenUrl = wav(5, function (t, rate) { // 高さが上下するサイレン
+    phase += (1000 + 550 * Math.sin(2 * Math.PI * 1.5 * t)) / rate;
+    return (phase % 1 < 0.5 ? 0.85 : -0.85) * Math.min(1, t * 50, (5 - t) * 50);
+  });
+
+  function unlockAudio() { // iPhoneでは、一度タップされた後でないと音を出せない
+    if (audioReady) return;
+    player.src = silentUrl;
+    player.play().then(function () { audioReady = true; render(); }, function () {});
+    try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+  }
+
+  function say(text) {
+    try {
+      var u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP';
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function cycle() {
+    if (Date.now() >= sirenUntil) { stopSiren(); return; }
+    player.src = sirenUrl;
+    player.play().catch(function () { audioReady = false; render(); });
+    cycleTimer = setTimeout(function () {
+      if (Date.now() >= sirenUntil) { stopSiren(); return; }
+      say('警報が作動しました。カメラで撮影しています。');
+      cycleTimer = setTimeout(cycle, 4000);
+    }, 5000);
+  }
+
+  function startSiren(ms) {
+    sirenUntil = Math.max(sirenUntil, Date.now() + ms);
+    $('welcome').hidden = true; $('siren').hidden = false;
+    if (!sirenRunning) { sirenRunning = true; cycle(); }
+  }
+
+  function stopSiren() {
+    sirenUntil = 0; sirenRunning = false; clearTimeout(cycleTimer);
+    player.pause(); try { speechSynthesis.cancel(); } catch (e) {}
+    $('siren').hidden = true;
+  }
+
+  /** 管理側の「鳴らす・止める」に合わせる */
+  function follow(r) {
+    sirenOn = r.sirenOn; sirenSec = r.sirenSeconds; leaving = r.leaving;
+    if (sirenStop !== null && sirenStop !== r.sirenStop) stopSiren();
+    sirenStop = r.sirenStop;
+    if (r.siren > 0) startSiren(r.siren);
+  }
+
+  function why(e) {
+    return e.name === 'AbortError' ? 'GASから25秒以内に返事がありません'
+      : e.name === 'SyntaxError' ? 'GASから違うページが返りました。デプロイの「アクセスできるユーザー」を「全員」にしてください'
+      : '圏外か、広告ブロックやVPNが通信を止めています';
+  }
+
+  /* ---- カメラ ------------------------------------------------------- */
+  function face() { return document.querySelector('input[name=face]:checked').value; }
+
+  function openCamera() {
+    if (stream) stream.getTracks().forEach(function (t) { t.onended = null; t.stop(); });
+    return navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: face(), width: { ideal: 1280 }, height: { ideal: 720 } }
+    }).then(function (s) {
+      stream = s;
+      camLost = false;
+      s.getVideoTracks()[0].onended = recoverCamera;
+      video.srcObject = s;
+      return video.play().catch(function () {});
+    });
+  }
+
+  var recovering = false;
+  function recoverCamera() {
+    if (!running || recovering) return;
+    recovering = true; camLost = true; render();
+    openCamera().catch(function () {}).then(function () {
+      recovering = false; render();
+      if (camLost && running && !document.hidden) setTimeout(recoverCamera, 5000);
+    });
+  }
+
+  function keepAwake() {
+    if (!('wakeLock' in navigator) || document.hidden) return;
+    navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }, function () {});
+  }
+
+  /* ---- 人の検知 ------------------------------------------------------ */
+  function loadScript(src, integrity) {
     return new Promise(function (ok, ng) {
-      google.script.run
-        .withSuccessHandler(function (r) { if (r && r.ok) ok(r); else { var e = new Error((r && r.error) || 'empty'); e.code = r && r.error; ng(e); } })
-        .withFailureHandler(ng)
-        .admin(password, action, args || {});
+      var s = document.createElement('script');
+      s.src = src; s.integrity = integrity; s.crossOrigin = 'anonymous';
+      s.onload = ok; s.onerror = function () { ng(new Error('load ' + src)); };
+      document.head.appendChild(s);
     });
   }
 
-  /* ---- 入室 ---- */
-  function enter(pw, silent) {
-    password = pw;
-    $('enter').disabled = true; $('enter').textContent = '確認しています';
-    return call('poll').then(function (r) {
-      if ($('keep').checked) store.set('watch.pw', pw);
-      $('login').hidden = true; $('app').hidden = false;
-      apply(r); loadHistory();
-      setTimeout(poll, POLL_MS);
-    }, function (e) {
-      if (e.code === 'password') store.del('watch.pw');
-      if (silent && e.code === 'password') return;
-      $('loginError').textContent = e.code === 'password' ? 'パスワードが違います。setup を実行した時のログで確認できます。'
-        : e.code === 'setup' ? '初期設定がまだです。Apps Script で setup を実行してください。'
-        : '通信できませんでした。もう一度試してください。';
-      $('loginError').hidden = false;
-    }).then(function () { $('enter').disabled = false; $('enter').textContent = '管理ページを開く'; });
-  }
-  $('login').onsubmit = function (e) { e.preventDefault(); unlockSound(); enter($('pw').value.trim()); };
-
-  /* ---- 定期的な確認 ---- */
-  function poll() {
-    var mine = seq;
-    var p = busy ? Promise.resolve() : call('poll').then(function (r) {
-      fails = 0;
-      if (mine === seq) apply(r); // 操作中に届いた古い返事は使わない
-    }, function () { fails++; });
-    p.then(function () {
-      $('offline').hidden = fails < 3;
-      setTimeout(poll, POLL_MS);
+  function loadModel(tries) {
+    var p = window.cocoSsd ? Promise.resolve()
+      : loadScript(LIBS[0][0], LIBS[0][1]).then(function () { return loadScript(LIBS[1][0], LIBS[1][1]); });
+    return p.then(function () {
+      // 古い iPhone のメモリ不足を防ぐため、使い終わった画像メモリを早めに解放する
+      try { tf.env().set('WEBGL_DELETE_TEXTURE_THRESHOLD', 40 * 1024 * 1024); } catch (e) {}
+      return cocoSsd.load({ base: 'lite_mobilenet_v2' });
+    }).then(function (m) {
+      model = m; modelState = 'ai'; aiErrors = 0; render();
+    }).catch(function (e) {
+      console.warn(e);
+      modelState = 'motion'; render();
+      if (running) setTimeout(function () { if (running && !model) loadModel(tries + 1); }, Math.min(30000 * tries, 300000));
     });
   }
 
-  function apply(r) {
-    st = r;
-    r.events.forEach(function (e) { events[e.id] = Object.assign(events[e.id] || {}, e); });
-    if (r.armed) $('home').hidden = true;
-    renderState(); renderLinks(); renderPhotos(); checkHome(); checkAlert(); checkSound();
+  var small = document.createElement('canvas'); small.width = 64; small.height = 48;
+  var smallCtx = small.getContext('2d', { willReadFrequently: true });
+  var prev = null;
+  function moved() {
+    smallCtx.drawImage(video, 0, 0, 64, 48);
+    var d = smallCtx.getImageData(0, 0, 64, 48).data, n = 64 * 48, cur = new Uint8Array(n), sum = 0, i;
+    for (i = 0; i < n; i++) { cur[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10; sum += cur[i]; }
+    var before = prev; prev = { px: cur, mean: sum / n };
+    if (!before) return false;
+    var shift = prev.mean - before.mean, changed = 0; // 照明や自動露出による全体の明るさの変化は差し引く
+    for (i = 0; i < n; i++) if (Math.abs(cur[i] - before.px[i] - shift) > 18) changed++;
+    return changed / n > 0.015;
   }
 
-  function loadHistory() {
-    call('history').then(function (r) {
-      r.events.forEach(function (e) { events[e.id] = Object.assign({}, e, events[e.id] && events[e.id].slideId ? events[e.id] : {}); });
-      historyLoaded = true; renderPhotos(); checkAlert();
-    }, function () {
-      $('empty').hidden = false; $('empty').textContent = '前の記録を読み込めませんでした。30秒後にもう一度試します。';
-      setTimeout(loadHistory, 30000);
+  function within(p, ms) {
+    return new Promise(function (ok, ng) {
+      var t = setTimeout(function () { ng(new Error('timeout')); }, ms);
+      p.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); ng(e); });
     });
   }
 
-  function sorted() { return Object.keys(events).map(function (k) { return events[k]; }).sort(function (a, b) { return b.t - a.t; }); }
-  function camName(id) { var c = st.cameras.filter(function (x) { return x.id === id; })[0]; return c ? c.name : id; }
-  function hhmm(t) { return new Date(t).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
-  function when(t) {
-    var d = new Date(t), today = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
-    var day = d.toDateString() === today.toDateString() ? '今日' : d.toDateString() === y.toDateString() ? '昨日'
-      : (d.getMonth() + 1) + '月' + d.getDate() + '日';
-    return day + ' ' + hhmm(t);
-  }
-
-  /* ---- 警報のオン・オフ ---- */
-  function renderState() {
-    $('panel').classList.toggle('on', st.armed);
-    $('stateWord').textContent = st.armed ? '警戒中' : '解除中';
-    $('switch').setAttribute('aria-checked', String(st.armed));
-    $('switch').setAttribute('aria-label', st.armed ? '警戒モードを解除' : '警戒モードを有効化');
-    if ($('switchWord')) $('switchWord').textContent = st.armed ? 'ON' : 'OFF';
-    if ($('modeLabel')) $('modeLabel').textContent = st.armed ? '警戒モードが有効です' : '警戒モードは解除されています';
-    $('stateText').textContent = st.armed
-      ? '人を検知すると写真を記録し、この画面に警報を表示します。'
-      : '警戒モードは停止中です。検知時はカメラ側に「おかえりなさい」と表示します。';
-    $('saveOff').checked = st.saveWhenOff;
-    $('slides').href = st.slidesUrl;
-    $('reopen').href = st.appUrl;
-    $('cams').textContent = '';
-    var liveCount = 0;
-    st.cameras.forEach(function (c) {
-      var li = document.createElement('li'), live = c.seenAgo !== null && c.seenAgo < LOST_MS && c.mode !== 'stopped';
-      if (live) liveCount++;
-      li.className = live ? 'live' : (c.mode === 'stopped' ? 'stopped' : 'offline');
-      li.textContent = c.name + '：' + (c.seenAgo === null ? '未接続'
-        : c.seenAgo >= LOST_MS ? '応答なし（' + ago(c.seenAgo) + '前から）'
-        : c.mode === 'stopped' ? 'カメラが停止中'
-        : c.mode === 'motion' ? '接続中（簡易モード）' : '接続中');
-      $('cams').appendChild(li);
+  var look = document.createElement('canvas'), lookCtx = look.getContext('2d');
+  function findPerson() {
+    var s = 640 / Math.max(video.videoWidth, video.videoHeight);
+    look.width = Math.round(video.videoWidth * s); look.height = Math.round(video.videoHeight * s);
+    lookCtx.drawImage(video, 0, 0, look.width, look.height);
+    return within(model.detect(look, 8, SCORE_MAYBE), 30000).then(function (found) {
+      var best = 0;
+      found.forEach(function (f) { if (f.class === 'person' && f.score > best) best = f.score; });
+      return best;
     });
-    if ($('cameraCount')) $('cameraCount').textContent = liveCount + ' / ' + st.cameras.length;
-  }
-  function ago(ms) { var m = Math.round(ms / 60000); return m < 1 ? '1分以内' : m < 60 ? m + '分' : Math.floor(m / 60) + '時間'; }
-
-  function change(action, args, el) {
-    seq++; busy++; if (el) el.disabled = true;
-    return call(action, args).then(function (r) { apply(r); return r; }).then(function (r) { done(); return r; }, function (e) { done(); throw e; });
-    function done() { busy--; seq++; if (el) el.disabled = false; }
-  }
-  $('switch').onclick = function () {
-    unlockSound();
-    change('arm', { on: !st.armed }, $('switch')).then(function () { call('cover').catch(function () {}); },
-      function () { window.alert('切り替えできませんでした。通信を確認して、もう一度押してください。'); });
-  };
-  $('saveOff').onchange = function () {
-    change('saveWhenOff', { on: $('saveOff').checked }, $('saveOff')).catch(function () { $('saveOff').checked = st.saveWhenOff; });
-  };
-
-  /* ---- おかえりなさい ---- */
-  function checkHome() {
-    var e = sorted().filter(function (x) { return !x.armed; })[0];
-    var first = homeSeen === null, id = e ? e.id : '';
-    if (id === homeSeen) return;
-    homeSeen = id;
-    if (!e || (first && st.now - e.t > 60000)) return;
-    $('homeText').textContent = when(e.t) + '　' + camName(e.cam);
-    $('home').hidden = false;
-    clearTimeout(homeTimer);
-    homeTimer = setTimeout(function () { $('home').hidden = true; }, 60000);
   }
 
-  /* ---- 警報 ---- */
-  function pendingAlerts() { return sorted().filter(function (e) { return e.armed && (e.r || e.t) > st.ackAt; }); }
-  function checkAlert() {
-    var list = pendingAlerts(), newest = list[0];
-    if (!newest) { $('alert').hidden = true; alertKey = ''; siren(false); return; }
-    if (newest.id !== alertKey) { alertKey = newest.id; muted = false; $('alertImg').hidden = true; }
-    $('alertText').textContent = when(newest.t) + '　' + camName(newest.cam) + (list.length > 1 ? '　ほか' + (list.length - 1) + '件' : '');
-    var opening = $('alert').hidden;
-    $('alert').hidden = false; $('alert').classList.toggle('pulse', !muted);
-    if (opening) $('ack').focus();
-    if (pics[newest.id]) { $('alertImg').src = pics[newest.id]; $('alertImg').hidden = false; } else want(newest);
-    siren(!muted);
+  function loop() {
+    if (!running) return;
+    step().catch(function (e) {
+      console.warn(e);
+      if (++aiErrors < 5) return;
+      aiErrors = 0;
+      // 画像処理が壊れた時は、ページを読み込み直して自動で再開する
+      if (Date.now() - Number(store.get('watch.reloadAt') || 0) > 600000) {
+        store.set('watch.reloadAt', String(Date.now()));
+        location.reload();
+      } else { // すぐに再発する時は簡易モードで見張りを続ける
+        model = null; modelState = 'motion'; render();
+      }
+    }).then(function () { setTimeout(loop, LOOK_EVERY_MS); });
   }
-  $('ack').onclick = function () {
-    unlockSound();
-    var t = Math.max.apply(null, pendingAlerts().map(function (e) { return e.r || e.t; }));
-    siren(false); muted = true;
-    change('ack', { t: t }, $('ack')).catch(function () { window.alert('通信できませんでした。もう一度押してください。'); });
-  };
-  $('mute').onclick = function () { muted = true; siren(false); $('alert').classList.remove('pulse'); };
 
-  /* ---- 音 ---- */
-  var ctx = null, sirenOn = 0;
-  function unlockSound() {
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!ctx) ctx = new AC();
-    if (ctx.state !== 'running') ctx.resume().then(checkSound, function () {});
-  }
-  function beep(freq, at, len) {
-    var o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'square'; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.5, at + 0.02);
-    g.gain.setValueAtTime(0.5, at + len - 0.04); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-    o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at + len);
-  }
-  function ring() { if (ctx && ctx.state === 'running') { beep(960, ctx.currentTime, 0.4); beep(720, ctx.currentTime + 0.42, 0.4); } }
-  function siren(on) {
-    if (on && !sirenOn) { ring(); sirenOn = setInterval(ring, 900); }
-    if (!on && sirenOn) { clearInterval(sirenOn); sirenOn = 0; }
-  }
-  function checkSound() { $('soundAsk').hidden = !!ctx && ctx.state === 'running'; }
-  $('soundOn').onclick = function () { unlockSound(); };
-  $('testSound').onclick = function () { unlockSound(); setTimeout(ring, 150); };
-  document.addEventListener('pointerdown', function () { if (ctx && ctx.state !== 'running') unlockSound(); });
+  var frameTime = -1, frameAt = Date.now();
+  function step() {
+    var now = Date.now();
+    if (document.hidden || camLost) return Promise.resolve();
+    // 映像が10秒以上止まっていたら、カメラを開き直す
+    if (video.currentTime !== frameTime) { frameTime = video.currentTime; frameAt = now; }
+    else if (now - frameAt > 10000) { frameAt = now; recoverCamera(); return Promise.resolve(); }
+    if (video.readyState < 2 || !video.videoWidth) return Promise.resolve();
+    var m = moved();
+    if (m) lastMotion = now;
+    if (visit && now - visit.lastSeen > VISIT_END_MS) visit = null;
+    if (modelState === 'loading') return Promise.resolve();
 
-  /* ---- 写真 ---- */
-  function want(e) { if (!pics[e.id] && !e.noPhoto && !(wanted[e.id] >= 3)) { wanted[e.id] = wanted[e.id] || 0; askPhotos(); } }
-  function askPhotos() {
-    if (asking) return;
-    var list = sorted().filter(function (e) { return !pics[e.id] && wanted[e.id] < 3; }).slice(0, 6);
-    if (!list.length) return;
-    asking = true;
-    call('photos', { items: list.map(function (e) { return { id: e.id, slideId: e.slideId || '' }; }) }).then(function (r) {
-      list.forEach(function (e) {
-        if (r.photos[e.id]) pics[e.id] = r.photos[e.id]; else wanted[e.id]++;
+    if (!model) { // 簡易モード：動きだけで判断
+      hits = m ? hits + 1 : 0;
+      aiErrors = 0;
+      if (hits >= 3) onPerson(0);
+      return Promise.resolve();
+    }
+    // 動きがあった直後・来訪中・10秒ごとにだけ調べて、発熱を抑える
+    if (now - lastMotion > 4000 && !visit && now - lastLook < 10000) return Promise.resolve();
+    lastLook = now;
+    return findPerson().then(function (score) {
+      aiErrors = 0;
+      hits = score >= SCORE_SURE ? hits + 2 : score >= SCORE_MAYBE ? hits + 1 : 0;
+      if (hits >= 2) onPerson(score);
+    });
+  }
+
+  function onPerson(score) {
+    var now = Date.now();
+    if (!visit) {
+      visit = { lastSeen: now, lastShot: 0, shots: 0 };
+    }
+    visit.lastSeen = now;
+    var more = armed !== false && visit.shots < SHOTS_PER_VISIT && now - visit.lastShot > RESHOOT_MS;
+    if (visit.shots === 0 || more) {
+      visit.shots++; visit.lastShot = now;
+      shoot(score);
+    }
+  }
+
+  /* ---- 撮影と送信 ---------------------------------------------------- */
+  var pic = document.createElement('canvas'), picCtx = pic.getContext('2d');
+  function jpeg(maxSide, q) {
+    var s = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+    pic.width = Math.round(video.videoWidth * s); pic.height = Math.round(video.videoHeight * s);
+    picCtx.drawImage(video, 0, 0, pic.width, pic.height);
+    return pic.toDataURL('image/jpeg', q).split(',')[1];
+  }
+
+  function clock(t) { return new Date(t).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
+
+  function shoot(score) {
+    var now = Date.now();
+    queue.push({
+      id: link.cam + '-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+      at: now, armed: armed, thumb: jpeg(320, 0.6), photo: jpeg(1280, 0.75), stage: 'detect', tries: 0
+    });
+    while (queue.length > 12) queue.splice(queue[0].stage === 'busy' ? 1 : 0, 1);
+    $('seen').textContent = clock(now) + ' に人を検知' + (score ? '（確からしさ ' + Math.round(score * 100) + '%）' : '');
+    react(armed);
+    pump();
+  }
+
+  var reacted = null;
+  function react(isArmed) {
+    reacted = isArmed;
+    clearTimeout(welcomeTimer); clearTimeout(shotTimer);
+    $('welcome').hidden = isArmed !== false;
+    $('shot').hidden = isArmed !== true || sirenOn;
+    if (isArmed === true && sirenOn) startSiren(sirenSec * 1000);
+    if (isArmed === false) {
+      $('welcomeWord').textContent = leaving ? 'いってらっしゃい' : 'おかえりなさい';
+      $('welcomeTime').textContent = clock(Date.now());
+      welcomeTimer = setTimeout(function () { $('welcome').hidden = true; }, 8000);
+    } else if (isArmed === true) {
+      shotTimer = setTimeout(function () { $('shot').hidden = true; }, 5000);
+    }
+  }
+
+  function pump() {
+    if (pumping || !queue.length || badKey) return;
+    // 写真の保存より、知らせる方を先に送る
+    var job = queue.filter(function (j) { return j.stage === 'detect'; })[0] || queue[0];
+    pumping = true;
+    var age = Date.now() - job.at, p;
+    if (job.stage === 'detect') {
+      p = post('detect', { id: job.id, ageMs: age, armedAtCapture: job.armed, thumb: job.thumb }).then(function (r) {
+        if (armed !== r.armed) armed = r.armed;
+        if (!r.eventArmed && age < 15000 && !r.siren) stopSiren();
+        follow(r);
+        // 直前にオン・オフが切り替わっていた場合は、表示を正しい方に直す
+        if (age < 15000 && reacted !== r.eventArmed && queue[queue.length - 1] === job) react(r.eventArmed);
+        if (r.wantPhoto) { job.stage = 'save'; job.eventArmed = r.eventArmed; job.tries = 0; }
+        else drop(job);
       });
-      asking = false; renderPhotos(); if (alertKey) checkAlert(); askPhotos();
-    }, function () { asking = false; list.forEach(function (e) { wanted[e.id]++; }); setTimeout(askPhotos, 5000); });
-  }
-
-  function renderPhotos() {
-    var all = sorted().filter(function (e) { return !e.noPhoto; }), list = all.slice(0, shown), box = $('photos');
-    if (historyLoaded || all.length) {
-      $('empty').hidden = all.length > 0;
-      $('empty').textContent = 'まだ写真はありません。人が来ると、ここに並びます。';
+    } else {
+      p = post('save', { id: job.id, ageMs: age, armed: job.eventArmed, photo: job.photo }, 60000).then(function () {
+        drop(job); sentCount++;
+      });
     }
-    if ($('recordCount')) $('recordCount').textContent = all.length + ' 件';
-    $('more').hidden = all.length <= shown;
-    var have = {};
-    Array.prototype.forEach.call(box.children, function (n) { have[n.dataset.id] = n; });
-    list.forEach(function (e, i) {
-      var n = have[e.id];
-      if (!n) {
-        n = document.createElement('button'); n.type = 'button'; n.dataset.id = e.id;
-        n.innerHTML = '<span class="frame"></span><time></time><small></small>';
-        n.onclick = function () { view(events[e.id]); };
-      }
-      delete have[e.id];
-      n.className = 'photo' + (e.armed ? ' armed' : '');
-      n.querySelector('time').textContent = when(e.t);
-      n.querySelector('small').textContent = camName(e.cam) + (e.armed ? '（警報オン）' : '（おかえりなさい）');
-      if (pics[e.id] && !n.querySelector('img')) {
-        var img = document.createElement('img'); img.alt = when(e.t) + ' の写真'; img.src = pics[e.id];
-        n.querySelector('.frame').appendChild(img);
-      }
-      if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null);
-      if (!pics[e.id]) want(e);
+    p.then(function () { netFails = 0; return 0; }, function (e) {
+      if (e.code === 'key' || e.code === 'cam') { badKey = true; return 0; }
+      if (e.code) { if (++job.tries >= 5) drop(job); } else { netFails++; netWhy = why(e); }
+      return 5000;
+    }).then(function (wait) {
+      render();
+      setTimeout(function () { pumping = false; pump(); }, wait);
     });
-    Object.keys(have).forEach(function (k) { have[k].remove(); });
   }
-  $('more').onclick = function () { shown += PAGE; renderPhotos(); };
 
-  var viewing = '', lastFocus = null;
-  function view(e) {
-    viewing = e.id; lastFocus = document.activeElement;
-    $('viewerImg').src = pics[e.id] || ''; $('viewerImg').alt = when(e.t) + ' の写真';
-    var label = when(e.t) + '　' + camName(e.cam);
-    $('viewerText').textContent = label + (e.slideId ? '　大きい写真を読み込み中' : '');
-    $('viewer').hidden = false; $('viewerClose').focus();
-    if (!e.slideId) return;
-    call('photos', { full: true, items: [{ id: e.id, slideId: e.slideId }] }).then(function (r) {
-      if (viewing !== e.id) return;
-      if (r.photos[e.id]) $('viewerImg').src = r.photos[e.id];
-      $('viewerText').textContent = label + (r.photos[e.id] ? '' : '　スライドから削除されています');
-    }, function () { if (viewing === e.id) $('viewerText').textContent = label + '　大きい写真を読み込めませんでした'; });
+  function drop(job) { var i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); }
+
+  function ping() {
+    if (!running) return;
+    post('ping').then(function (r) {
+      netFails = 0; badKey = false;
+      $('who').textContent = r.name;
+      follow(r);
+      setArmed(r.armed); pump();
+    }, function (e) {
+      if (e.code === 'key' || e.code === 'cam') badKey = true; else { netFails++; netWhy = why(e); }
+      render();
+    }).then(function () { setTimeout(ping, PING_MS); });
   }
-  function closeViewer() { $('viewer').hidden = true; viewing = ''; if (lastFocus) lastFocus.focus(); }
-  $('viewerClose').onclick = closeViewer;
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('viewer').hidden) closeViewer(); });
 
-  /* ---- カメラをつなぐ ---- */
-  function renderLinks() {
-    var key = st.cameraPage + st.appUrl + !!window.qrcode;
-    if (key === linksKey) return;
-    linksKey = key;
-    if (document.activeElement !== $('pageUrl')) $('pageUrl').value = st.cameraPage;
-    var box = $('links'); box.textContent = '';
-    if (!st.cameraPage) return;
-    if (!/\/exec$/.test(st.appUrl)) {
-      $('pageError').textContent = 'テスト用のURLで開いています。「デプロイを管理」に出る、/exec で終わるURLで開き直してください。';
-      $('pageError').hidden = false;
-      return;
+  /* ---- 開始と停止 ---------------------------------------------------- */
+  function start(auto) {
+    showIntroError('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showIntroError('このブラウザではカメラを使えません。Safariで開いてください。'); return;
     }
-    $('pageHint').textContent = 'カメラにするiPhoneの標準カメラで読み取ってください。このリンクを知っている人は写真を送れるので、人には見せないでください。';
-    st.cameras.forEach(function (c) {
-      var d = document.createElement('div');
-      d.innerHTML = '<h3></h3><div class="qr"></div><div class="do"><a target="_blank" rel="noopener">この端末で開く</a><button class="plain" type="button">リンクをコピー</button></div>';
-      d.querySelector('h3').textContent = c.name;
-      d.querySelector('a').href = c.link;
-      if (window.qrcode) {
-        var q = window.qrcode(0, 'L'); q.addData(c.link); q.make();
-        d.querySelector('.qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
-      } else d.querySelector('.qr').hidden = true;
-      var b = d.querySelector('button');
-      b.onclick = function () {
-        var ok = function () { b.textContent = 'コピーしました'; setTimeout(function () { b.textContent = 'リンクをコピー'; }, 2000); };
-        var ng = function () { window.prompt('このリンクをコピーしてください', c.link); };
-        if (navigator.clipboard) navigator.clipboard.writeText(c.link).then(ok, ng); else ng();
-      };
-      box.appendChild(d);
-    });
+    $('start').disabled = true; $('start').textContent = 'カメラを起動しています';
+    openCamera().then(function () {
+      running = true;
+      store.set('watch.running', '1'); store.set('watch.face', face());
+      $('intro').hidden = true; $('live').hidden = false;
+      lastTouch = Date.now();
+      render(); keepAwake(); ping(); loadModel(1); loop();
+    }, function (e) {
+      showIntroError(e.name === 'NotAllowedError'
+        ? 'カメラの使用が許可されていません。設定 → Safari → カメラ を「許可」にして、ページを開き直してください。'
+        : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'カメラが見つかりません。'
+        : 'カメラを起動できません。ほかのアプリがカメラを使っていないか確認してください。（' + e.name + '）');
+    }).then(function () { $('start').disabled = false; $('start').textContent = '見張りを始める'; });
   }
-  $('pageForm').onsubmit = function (e) {
-    e.preventDefault();
-    $('pageError').hidden = true;
-    change('cameraPage', { url: $('pageUrl').value }, $('pageForm').querySelector('button')).then(function () { $('pageUrl').value = st.cameraPage; }, function (err) {
-      $('pageError').textContent = err.code === 'url' ? 'https:// から始まるURLを入れてください。' : '保存できませんでした。もう一度押してください。';
-      $('pageError').hidden = false;
-    });
+
+  $('start').onclick = function () { stopSiren(); unlockAudio(); start(false); };
+  $('trySound').onclick = function () {
+    player.src = sirenUrl; player.play().then(function () { audioReady = true; }, function () {});
+    setTimeout(function () { if (!sirenRunning) say('警報が作動しました。カメラで撮影しています。'); }, 5000);
   };
+  document.addEventListener('click', function () { if (running) unlockAudio(); });
+  $('stop').onclick = function () { store.del('watch.running'); location.reload(); };
+  $('darken').onclick = function () { $('dim').hidden = false; };
+  $('dim').onclick = function () { $('dim').hidden = true; lastTouch = Date.now(); };
+  document.addEventListener('pointerdown', function () { lastTouch = Date.now(); });
+  setInterval(function () {
+    if (running && $('dim').hidden && Date.now() - lastTouch > DIM_AFTER_MS) $('dim').hidden = false;
+  }, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !running) return;
+    keepAwake(); prev = null; frameAt = Date.now();
+    var t = stream && stream.getVideoTracks()[0];
+    if (!t || t.readyState !== 'live') recoverCamera(); else video.play().catch(function () {});
+  });
+  window.addEventListener('hashchange', function () { location.reload(); });
 
-  var saved = store.get('watch.pw');
-  if (saved) { $('keep').checked = true; enter(saved, true); }
+  link = readLink();
+  if (!link) {
+    $('ready').hidden = true;
+    $('lead').textContent = 'このカメラはまだ管理ページとつながっていません。管理ページの「カメラをつなぐ」に出るQRコードを、このiPhoneで読み取ってください。';
+  } else {
+    var f = store.get('watch.face');
+    if (f) { var el = document.querySelector('input[name=face][value="' + (f === 'environment' ? 'environment' : 'user') + '"]'); el.checked = true; }
+    if (store.get('watch.running') === '1') start(true); // 不意に読み込み直された時は自動で再開
+  }
 })();
 </script>
 </body>
