@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="見張りカメラ">
+<title>見張りカメラ</title>
+<style>
+  :root {
+    --night: #22304f;
+    --porch: #ffcf5c;
+    --ink: #1c2433;
+    --alarm: #d7263d;
+    --round: "Hiragino Maru Gothic ProN", "ヒラギノ丸ゴ ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    --sans: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--night); color: #fff; font: 16px/1.7 var(--sans);
+    overflow: hidden; -webkit-text-size-adjust: 100%;
+  }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+  /* はじめの画面 */
+  #intro {
+    position: fixed; inset: 0; overflow: auto;
+    padding: calc(32px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom));
+  }
+  #intro .inner { max-width: 520px; margin: 0 auto; }
+  h1 { font: 700 32px/1.35 var(--round); margin: 0 0 8px; }
+  #intro p { margin: 0 0 16px; color: #d5dcec; }
+  #intro ul { margin: 24px 0; padding: 0; list-style: none; border-top: 1px solid #47577d; }
+  #intro li { padding: 14px 0; border-bottom: 1px solid #47577d; }
+  #intro li b { display: block; }
+  #intro li span { color: #d5dcec; font-size: 14px; }
+  .choice { display: flex; gap: 8px; margin: 8px 0 24px; border: 0; padding: 0; }
+  .choice legend { padding: 0 0 8px; font-weight: 700; }
+  .choice label {
+    flex: 1; border: 1.5px solid #6b7ba3; border-radius: 10px; padding: 12px; font-size: 14px; line-height: 1.5;
+  }
+  .choice label:has(input:checked) { background: #33446c; border-color: #fff; }
+  .choice input { margin: 0 6px 0 0; accent-color: var(--porch); }
+  .choice b { font-size: 15px; }
+  #start {
+    width: 100%; min-height: 60px; border: 0; border-radius: 12px;
+    background: var(--porch); color: var(--ink); font: 700 19px/1.3 var(--round);
+  }
+  #introError { background: #fff; color: #9b1326; border-radius: 10px; padding: 12px 14px; margin: 0 0 16px; }
+
+  /* 見張り中の画面 */
+  #live { position: fixed; inset: 0; background: #000; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #bar {
+    position: absolute; left: 0; right: 0; top: 0;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+    background: rgba(20, 28, 48, .86); display: flex; gap: 12px; align-items: flex-start;
+  }
+  #bar .who { font: 700 18px/1.4 var(--round); }
+  #bar .info { font-size: 14px; line-height: 1.5; color: #d5dcec; }
+  #bar .txt { flex: 1; min-width: 0; }
+  #bar button, #foot button {
+    border: 1.5px solid #8b99bd; background: transparent; border-radius: 10px; min-height: 44px; padding: 0 14px;
+  }
+  #foot {
+    position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; align-items: center;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(20, 28, 48, .86);
+  }
+  #seen { flex: 1; font-size: 14px; line-height: 1.5; }
+  #warn {
+    position: absolute; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom));
+    background: #fff; color: #9b1326; border-radius: 10px; padding: 10px 14px; font-size: 14px;
+  }
+  #shot {
+    position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+    background: var(--alarm); padding: 20px 24px; text-align: center; font: 700 22px/1.5 var(--round);
+  }
+
+  /* 暗くする（焼き付きと発熱を防ぐ） */
+  #dim { position: absolute; inset: 0; background: #000; border: 0; width: 100%; color: #56607a; font-size: 13px; }
+  #dim span { position: absolute; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); white-space: nowrap; }
+
+  /* おかえりなさい */
+  #welcome {
+    position: absolute; inset: 0; background: var(--porch); color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
+  }
+  #welcome strong { font: 700 clamp(36px, 12vw, 132px)/1.2 var(--round); white-space: nowrap; }
+  #welcome time { font: 400 clamp(20px, 5vw, 40px)/1.4 var(--round); margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<main id="intro">
+  <div class="inner">
+    <h1 id="title">見張りカメラ</h1>
+    <p id="lead">人が映った時だけ写真を撮り、管理ページへ知らせます。</p>
+    <p id="introError" role="alert" hidden></p>
+    <div id="ready">
+      <fieldset class="choice">
+        <legend>使うカメラ</legend>
+        <label><input type="radio" name="face" value="user" checked><b>画面側</b><br>来た人に「おかえりなさい」が見えます</label>
+        <label><input type="radio" name="face" value="environment"><b>背面</b><br>画質は上ですが、画面は見えません</label>
+      </fieldset>
+      <button id="start" type="button">見張りを始める</button>
+      <ul>
+        <li><b>充電ケーブルをつないだままにする</b><span>熱がこもらないよう、ケースは外してください。</span></li>
+        <li><b>自動ロックを「なし」にする</b><span>設定 → 画面表示と明るさ → 自動ロック</span></li>
+        <li><b>このページを開いたままにする</b><span>別のアプリに切り替えたり画面を消したりすると、見張りが止まります。</span></li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<section id="live" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <div id="bar">
+    <div class="txt">
+      <div class="who" id="who"></div>
+      <div class="info" id="info">準備しています</div>
+    </div>
+    <button id="stop" type="button">止める</button>
+  </div>
+  <div id="warn" role="alert" hidden></div>
+  <div id="foot">
+    <div id="seen">まだ誰も来ていません</div>
+    <button id="darken" type="button">画面を暗くする</button>
+  </div>
+  <div id="shot" role="status" hidden>人を検知しました<br>写真を記録しています</div>
+  <button id="dim" type="button" aria-label="画面を明るくする" hidden><span id="dimText">見張り中</span></button>
+  <div id="welcome" role="status" hidden><strong>おかえりなさい</strong><time id="welcomeTime"></time></div>
+</section>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---- 調整できる値 ------------------------------------------------ */
+  var SCORE_SURE = 0.75;      // この確からしさ以上なら1回で「人」と判断
+  var SCORE_MAYBE = 0.5;      // これ以上が2回続いたら「人」と判断
+  var LOOK_EVERY_MS = 400;    // 画面を調べる間隔
+  var VISIT_END_MS = 20000;   // この時間映らなければ「帰った」とみなす
+  var RESHOOT_MS = 15000;     // 警報オンで人が居続ける時に撮り直す間隔
+  var SHOTS_PER_VISIT = 5;    // 1回の来訪で撮る最大枚数（警報オンの時）
+  var PING_MS = 10000;        // 警報のオン・オフを確認する間隔
+  var DIM_AFTER_MS = 60000;   // 触らないまま暗くなるまでの時間
+
+  var LIBS = [
+    ['https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js',
+      'sha384-vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre'],
+    ['https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js',
+      'sha384-7qLdgfEQyO9ZQi9ArRHigK+IBto4XPk468jAqc+fnsXaZIcMAhQeLwzggRK7aESl']
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+
+  /* ---- 接続情報（管理ページで作ったリンクに入っている） --------------- */
+  var link = null;
+  function readLink() {
+    var raw = location.hash.length > 1 ? location.hash.slice(1) : (store.get('watch.link') || '');
+    var p = new URLSearchParams(raw);
+    var api = p.get('api') || '';
+    // 写真の送り先は Google Apps Script だけに限る
+    if (!/^https:\/\/script\.google\.com\/(a\/)?(macros\/)?[\w.\-\/]*s\/[\w-]+\/exec$/.test(api)) return null;
+    if (!p.get('key') || !p.get('cam')) return null;
+    store.set('watch.link', raw);
+    return { api: api, key: p.get('key'), cam: p.get('cam') };
+  }
+
+  function showIntroError(text) {
+    $('introError').textContent = text;
+    $('introError').hidden = !text;
+  }
+
+  /* ---- 通信 --------------------------------------------------------- */
+  function post(action, body, timeoutMs) {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, timeoutMs || 25000);
+    var data = Object.assign({ key: link.key, cam: link.cam, mode: camLost ? 'stopped' : model ? 'ai' : 'motion', action: action }, body || {});
+    return fetch(link.api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // GAS で CORS エラーを避けるため
+      body: JSON.stringify(data),
+      signal: ctl.signal
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      clearTimeout(timer);
+      if (!r.ok) { var e = new Error(r.message || r.error); e.code = r.error; throw e; }
+      return r;
+    }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  /* ---- 状態 --------------------------------------------------------- */
+  var video = $('video');
+  var running = false, stream = null, model = null, modelState = 'loading';
+  var armed = null, netFails = 0, badKey = false, camLost = false;
+  var visit = null, hits = 0, lastMotion = 0, lastLook = 0, aiErrors = 0;
+  var queue = [], pumping = false, sentCount = 0;
+  var wakeLock = null, lastTouch = Date.now(), welcomeTimer = 0, shotTimer = 0;
+
+  function render() {
+    var state = armed === null ? '管理ページに接続しています' : armed ? '警報システム オン' : '警報システム オフ';
+    var how = modelState === 'loading' ? '人物検知を準備しています'
+      : modelState === 'ai' ? '人を見分けて撮影します'
+      : '簡易モード：動くものすべてに反応します';
+    $('info').textContent = state + '。' + how;
+    $('dimText').textContent = armed ? '見張り中（警報オン）' : '見張り中';
+    var w = '';
+    if (badKey) w = '接続の鍵が違います。管理ページでカメラのリンクを開き直してください。';
+    else if (camLost) w = 'カメラが止まりました。再開しています。直らない時はページを開き直してください。';
+    else if (netFails >= 3) w = '管理ページにつながりません。Wi-Fiを確認してください。撮った写真は、つながり次第送ります。';
+    $('warn').textContent = w;
+    $('warn').hidden = !w;
+  }
+
+  function setArmed(v) {
+    if (armed !== null && armed !== v) { visit = null; hits = 0; } // 切り替わったら次の検知から新しく数える
+    armed = v;
+    render();
+  }
+
+  /* ---- カメラ ------------------------------------------------------- */
+  function face() { return document.querySelector('input[name=face]:checked').value; }
+
+  function openCamera() {
+    if (stream) stream.getTracks().forEach(function (t) { t.onended = null; t.stop(); });
+    return navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: face(), width: { ideal: 1280 }, height: { ideal: 720 } }
+    }).then(function (s) {
+      stream = s;
+      camLost = false;
+      s.getVideoTracks()[0].onended = recoverCamera;
+      video.srcObject = s;
+      return video.play().catch(function () {});
+    });
+  }
+
+  var recovering = false;
+  function recoverCamera() {
+    if (!running || recovering) return;
+    recovering = true; camLost = true; render();
+    openCamera().catch(function () {}).then(function () {
+      recovering = false; render();
+      if (camLost && running && !document.hidden) setTimeout(recoverCamera, 5000);
+    });
+  }
+
+  function keepAwake() {
+    if (!('wakeLock' in navigator) || document.hidden) return;
+    navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }, function () {});
+  }
+
+  /* ---- 人の検知 ------------------------------------------------------ */
+  function loadScript(src, integrity) {
+    return new Promise(function (ok, ng) {
+      var s = document.createElement('script');
+      s.src = src; s.integrity = integrity; s.crossOrigin = 'anonymous';
+      s.onload = ok; s.onerror = function () { ng(new Error('load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function loadModel(tries) {
+    var p = window.cocoSsd ? Promise.resolve()
+      : loadScript(LIBS[0][0], LIBS[0][1]).then(function () { return loadScript(LIBS[1][0], LIBS[1][1]); });
+    return p.then(function () {
+      // 古い iPhone のメモリ不足を防ぐため、使い終わった画像メモリを早めに解放する
+      try { tf.env().set('WEBGL_DELETE_TEXTURE_THRESHOLD', 40 * 1024 * 1024); } catch (e) {}
+      return cocoSsd.load({ base: 'lite_mobilenet_v2' });
+    }).then(function (m) {
+      model = m; modelState = 'ai'; aiErrors = 0; render();
+    }).catch(function (e) {
+      console.warn(e);
+      modelState = 'motion'; render();
+      if (running) setTimeout(function () { if (running && !model) loadModel(tries + 1); }, Math.min(30000 * tries, 300000));
+    });
+  }
+
+  var small = document.createElement('canvas'); small.width = 64; small.height = 48;
+  var smallCtx = small.getContext('2d', { willReadFrequently: true });
+  var prev = null;
+  function moved() {
+    smallCtx.drawImage(video, 0, 0, 64, 48);
+    var d = smallCtx.getImageData(0, 0, 64, 48).data, n = 64 * 48, cur = new Uint8Array(n), sum = 0, i;
+    for (i = 0; i < n; i++) { cur[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10; sum += cur[i]; }
+    var before = prev; prev = { px: cur, mean: sum / n };
+    if (!before) return false;
+    var shift = prev.mean - before.mean, changed = 0; // 照明や自動露出による全体の明るさの変化は差し引く
+    for (i = 0; i < n; i++) if (Math.abs(cur[i] - before.px[i] - shift) > 18) changed++;
+    return changed / n > 0.015;
+  }
+
+  function within(p, ms) {
+    return new Promise(function (ok, ng) {
+      var t = setTimeout(function () { ng(new Error('timeout')); }, ms);
+      p.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); ng(e); });
+    });
+  }
+
+  var look = document.createElement('canvas'), lookCtx = look.getContext('2d');
+  function findPerson() {
+    var s = 640 / Math.max(video.videoWidth, video.videoHeight);
+    look.width = Math.round(video.videoWidth * s); look.height = Math.round(video.videoHeight * s);
+    lookCtx.drawImage(video, 0, 0, look.width, look.height);
+    return within(model.detect(look, 8, SCORE_MAYBE), 30000).then(function (found) {
+      var best = 0;
+      found.forEach(function (f) { if (f.class === 'person' && f.score > best) best = f.score; });
+      return best;
+    });
+  }
+
+  function loop() {
+    if (!running) return;
+    step().catch(function (e) {
+      console.warn(e);
+      if (++aiErrors < 5) return;
+      aiErrors = 0;
+      // 画像処理が壊れた時は、ページを読み込み直して自動で再開する
+      if (Date.now() - Number(store.get('watch.reloadAt') || 0) > 600000) {
+        store.set('watch.reloadAt', String(Date.now()));
+        location.reload();
+      } else { // すぐに再発する時は簡易モードで見張りを続ける
+        model = null; modelState = 'motion'; render();
+      }
+    }).then(function () { setTimeout(loop, LOOK_EVERY_MS); });
+  }
+
+  var frameTime = -1, frameAt = Date.now();
+  function step() {
+    var now = Date.now();
+    if (document.hidden || camLost) return Promise.resolve();
+    // 映像が10秒以上止まっていたら、カメラを開き直す
+    if (video.currentTime !== frameTime) { frameTime = video.currentTime; frameAt = now; }
+    else if (now - frameAt > 10000) { frameAt = now; recoverCamera(); return Promise.resolve(); }
+    if (video.readyState < 2 || !video.videoWidth) return Promise.resolve();
+    var m = moved();
+    if (m) lastMotion = now;
+    if (visit && now - visit.lastSeen > VISIT_END_MS) visit = null;
+    if (modelState === 'loading') return Promise.resolve();
+
+    if (!model) { // 簡易モード：動きだけで判断
+      hits = m ? hits + 1 : 0;
+      aiErrors = 0;
+      if (hits >= 3) onPerson(0);
+      return Promise.resolve();
+    }
+    // 動きがあった直後・来訪中・10秒ごとにだけ調べて、発熱を抑える
+    if (now - lastMotion > 4000 && !visit && now - lastLook < 10000) return Promise.resolve();
+    lastLook = now;
+    return findPerson().then(function (score) {
+      aiErrors = 0;
+      hits = score >= SCORE_SURE ? hits + 2 : score >= SCORE_MAYBE ? hits + 1 : 0;
+      if (hits >= 2) onPerson(score);
+    });
+  }
+
+  function onPerson(score) {
+    var now = Date.now();
+    if (!visit) {
+      visit = { lastSeen: now, lastShot: 0, shots: 0 };
+    }
+    visit.lastSeen = now;
+    var more = armed !== false && visit.shots < SHOTS_PER_VISIT && now - visit.lastShot > RESHOOT_MS;
+    if (visit.shots === 0 || more) {
+      visit.shots++; visit.lastShot = now;
+      shoot(score);
+    }
+  }
+
+  /* ---- 撮影と送信 ---------------------------------------------------- */
+  var pic = document.createElement('canvas'), picCtx = pic.getContext('2d');
+  function jpeg(maxSide, q) {
+    var s = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+    pic.width = Math.round(video.videoWidth * s); pic.height = Math.round(video.videoHeight * s);
+    picCtx.drawImage(video, 0, 0, pic.width, pic.height);
+    return pic.toDataURL('image/jpeg', q).split(',')[1];
+  }
+
+  function clock(t) { return new Date(t).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
+
+  function shoot(score) {
+    var now = Date.now();
+    queue.push({
+      id: link.cam + '-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+      at: now, armed: armed, thumb: jpeg(320, 0.6), photo: jpeg(1280, 0.75), stage: 'detect', tries: 0
+    });
+    while (queue.length > 12) queue.splice(queue[0].stage === 'busy' ? 1 : 0, 1);
+    $('seen').textContent = clock(now) + ' に人を検知' + (score ? '（確からしさ ' + Math.round(score * 100) + '%）' : '');
+    react(armed);
+    pump();
+  }
+
+  var reacted = null;
+  function react(isArmed) {
+    reacted = isArmed;
+    clearTimeout(welcomeTimer); clearTimeout(shotTimer);
+    $('welcome').hidden = isArmed !== false;
+    $('shot').hidden = isArmed !== true;
+    if (isArmed === false) {
+      $('welcomeTime').textContent = clock(Date.now());
+      welcomeTimer = setTimeout(function () { $('welcome').hidden = true; }, 8000);
+    } else if (isArmed === true) {
+      shotTimer = setTimeout(function () { $('shot').hidden = true; }, 5000);
+    }
+  }
+
+  function pump() {
+    if (pumping || !queue.length || badKey) return;
+    // 写真の保存より、知らせる方を先に送る
+    var job = queue.filter(function (j) { return j.stage === 'detect'; })[0] || queue[0];
+    pumping = true;
+    var age = Date.now() - job.at, p;
+    if (job.stage === 'detect') {
+      p = post('detect', { id: job.id, ageMs: age, armedAtCapture: job.armed, thumb: job.thumb }).then(function (r) {
+        if (armed !== r.armed) armed = r.armed;
+        // 直前にオン・オフが切り替わっていた場合は、表示を正しい方に直す
+        if (age < 15000 && reacted !== r.eventArmed && queue[queue.length - 1] === job) react(r.eventArmed);
+        if (r.wantPhoto) { job.stage = 'save'; job.eventArmed = r.eventArmed; job.tries = 0; }
+        else drop(job);
+      });
+    } else {
+      p = post('save', { id: job.id, ageMs: age, armed: job.eventArmed, photo: job.photo }, 60000).then(function () {
+        drop(job); sentCount++;
+      });
+    }
+    p.then(function () { netFails = 0; return 0; }, function (e) {
+      if (e.code === 'key' || e.code === 'cam') { badKey = true; return 0; }
+      if (e.code) { if (++job.tries >= 5) drop(job); } else netFails++;
+      return 5000;
+    }).then(function (wait) {
+      render();
+      setTimeout(function () { pumping = false; pump(); }, wait);
+    });
+  }
+
+  function drop(job) { var i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); }
+
+  function ping() {
+    if (!running) return;
+    post('ping').then(function (r) {
+      netFails = 0; badKey = false;
+      $('who').textContent = r.name;
+      setArmed(r.armed); pump();
+    }, function (e) {
+      if (e.code === 'key' || e.code === 'cam') badKey = true; else netFails++;
+      render();
+    }).then(function () { setTimeout(ping, PING_MS); });
+  }
+
+  /* ---- 開始と停止 ---------------------------------------------------- */
+  function start(auto) {
+    showIntroError('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showIntroError('このブラウザではカメラを使えません。Safariで開いてください。'); return;
+    }
+    $('start').disabled = true; $('start').textContent = 'カメラを起動しています';
+    openCamera().then(function () {
+      running = true;
+      store.set('watch.running', '1'); store.set('watch.face', face());
+      $('intro').hidden = true; $('live').hidden = false;
+      lastTouch = Date.now();
+      render(); keepAwake(); ping(); loadModel(1); loop();
+    }, function (e) {
+      showIntroError(e.name === 'NotAllowedError'
+        ? 'カメラの使用が許可されていません。設定 → Safari → カメラ を「許可」にして、ページを開き直してください。'
+        : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'カメラが見つかりません。'
+        : 'カメラを起動できません。ほかのアプリがカメラを使っていないか確認してください。（' + e.name + '）');
+    }).then(function () { $('start').disabled = false; $('start').textContent = '見張りを始める'; });
+  }
+
+  $('start').onclick = function () { start(false); };
+  $('stop').onclick = function () { store.del('watch.running'); location.reload(); };
+  $('darken').onclick = function () { $('dim').hidden = false; };
+  $('dim').onclick = function () { $('dim').hidden = true; lastTouch = Date.now(); };
+  document.addEventListener('pointerdown', function () { lastTouch = Date.now(); });
+  setInterval(function () {
+    if (running && $('dim').hidden && Date.now() - lastTouch > DIM_AFTER_MS) $('dim').hidden = false;
+  }, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !running) return;
+    keepAwake(); prev = null; frameAt = Date.now();
+    var t = stream && stream.getVideoTracks()[0];
+    if (!t || t.readyState !== 'live') recoverCamera(); else video.play().catch(function () {});
+  });
+  window.addEventListener('hashchange', function () { location.reload(); });
+
+  link = readLink();
+  if (!link) {
+    $('ready').hidden = true;
+    $('lead').textContent = 'このカメラはまだ管理ページとつながっていません。管理ページの「カメラをつなぐ」に出るQRコードを、このiPhoneで読み取ってください。';
+  } else {
+    var f = store.get('watch.face');
+    if (f) { var el = document.querySelector('input[name=face][value="' + (f === 'environment' ? 'environment' : 'user') + '"]'); el.checked = true; }
+    if (store.get('watch.running') === '1') start(true); // 不意に読み込み直された時は自動で再開
+  }
+})();
+</script>
+</body>
+</html>
