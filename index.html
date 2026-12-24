@@ -430,6 +430,22 @@
     50% { background: #fff; color: #a4142b; }
   }
 
+  /* アナウンス・録画中の表示 */
+  #announce {
+    position: absolute; z-index: 9; left: 14px; right: 14px; top: 50%; transform: translateY(-50%);
+    max-height: 76%; overflow: auto; padding: 24px 20px; border-radius: 20px;
+    background: #f4f7fc; color: #14233f; text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
+  }
+  #announce small { display: block; margin-bottom: 8px; color: #1e806b; font-size: 12px; font-weight: 800; }
+  #announce strong { display: block; font: 800 clamp(22px, 6.4vw, 54px)/1.5 var(--round); overflow-wrap: anywhere; }
+  #rec {
+    position: absolute; z-index: 10; left: 50%; top: calc(86px + env(safe-area-inset-top)); transform: translateX(-50%);
+    padding: 8px 16px; border-radius: 999px; background: #c91f3b; color: #fff; font-size: 13px; font-weight: 800; white-space: nowrap;
+  }
+  #foot { flex-wrap: wrap; }
+  #foot #seen { flex: 1 0 100%; }
+  #foot button { flex: 1 1 0; padding: 0 6px !important; }
+
   /* 暗転：タップすると元の映像に戻る */
   #dim {
     position: absolute;
@@ -515,7 +531,7 @@
     .brand-line { letter-spacing: .1em; }
     .private-label { display: none; }
     .choice label { font-size: 11px; }
-    #darken { max-width: 118px; white-space: normal; line-height: 1.25; }
+    #foot button { line-height: 1.25; }
   }
   @media (orientation: landscape) and (max-height: 500px) {
     #intro { padding-top: calc(12px + env(safe-area-inset-top)); }
@@ -598,12 +614,16 @@
   <div id="warn" role="alert" hidden></div>
   <div id="foot">
     <div id="seen">まだ誰も来ていません</div>
-    <button id="darken" type="button">画面を暗くする</button>
+    <button id="snap" type="button">写真を撮る</button>
+    <button id="clip" type="button">動画を撮る</button>
+    <button id="darken" type="button">画面を暗く</button>
   </div>
   <div id="shot" role="status" hidden>人を検知しました<br>写真を記録しています</div>
   <button id="dim" type="button" aria-label="画面を明るくする" hidden><span id="dimText">見張り中</span></button>
   <div id="welcome" role="status" hidden><strong id="welcomeWord">おかえりなさい</strong><time id="welcomeTime"></time></div>
   <div id="siren" role="alert" hidden><strong>警報作動中</strong><span>カメラで撮影しています</span></div>
+  <div id="announce" role="status" hidden><small>お知らせ</small><strong id="announceText"></strong></div>
+  <div id="rec" role="status" hidden></div>
 </section>
 
 <script>
@@ -619,6 +639,8 @@
   var SHOTS_PER_VISIT = 5;    // 1回の来訪で撮る最大枚数（警報オンの時）
   var PING_MS = 5000;         // 警報のオン・オフを確認する間隔
   var DIM_AFTER_MS = 60000;   // 触らないまま暗くなるまでの時間
+  var CLIP_SEC = 10;          // この画面の「動画を撮る」で録画する秒数
+  var VIDEO_BPS = 1500000;    // 動画の画質（大きいほどきれいで、送るのに時間がかかる）
 
   var LIBS = [
     ['https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js',
@@ -656,7 +678,7 @@
   function post(action, body, timeoutMs) {
     var ctl = new AbortController();
     var timer = setTimeout(function () { ctl.abort(); }, timeoutMs || 25000);
-    var data = Object.assign({ key: link.key, cam: link.cam, mode: camLost ? 'stopped' : model ? 'ai' : 'motion', action: action }, body || {});
+    var data = Object.assign({ key: link.key, cam: link.cam, mode: camLost ? 'stopped' : model ? 'ai' : 'motion', action: action, lastCmd: lastCmd === null ? undefined : lastCmd, note: note }, body || {});
     return fetch(link.api, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // GAS で CORS エラーを避けるため
@@ -727,11 +749,20 @@
     try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
   }
 
-  function say(text) {
+  var utter = null; // 読み上げ中に消されないよう、持っておく
+  function say(text, done) {
+    var over = false, end = function () { if (!over) { over = true; clearTimeout(limit); if (done) done(); } };
+    // 読み終わりの合図が来ないことがあるので、長めの時間で打ち切る
+    var limit = setTimeout(end, 4000 + text.length * 300);
     try {
-      var u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP';
-      speechSynthesis.cancel(); speechSynthesis.speak(u);
-    } catch (e) {}
+      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+      utter = new SpeechSynthesisUtterance(text); utter.lang = 'ja-JP';
+      var voice = speechSynthesis.getVoices().filter(function (v) { return /^ja/i.test(v.lang); })[0];
+      if (voice) utter.voice = voice;
+      utter.onend = end; utter.onerror = end;
+      var u = utter;
+      setTimeout(function () { if (!over) speechSynthesis.speak(u); }, 60);
+    } catch (e) { end(); }
   }
 
   function cycle() {
@@ -748,13 +779,78 @@
   function startSiren(ms) {
     sirenUntil = Math.max(sirenUntil, Date.now() + ms);
     $('welcome').hidden = true; $('siren').hidden = false;
-    if (!sirenRunning) { sirenRunning = true; cycle(); }
+    if (!sirenRunning) {
+      abortTalk(); // 警報はアナウンスより優先する
+      sirenRunning = true; cycle();
+    }
   }
 
   function stopSiren() {
     sirenUntil = 0; sirenRunning = false; clearTimeout(cycleTimer);
-    player.pause(); try { speechSynthesis.cancel(); } catch (e) {}
+    if (!talking) { player.pause(); try { speechSynthesis.cancel(); } catch (e) {} }
     $('siren').hidden = true;
+  }
+
+  /* ---- アナウンス ---------------------------------------------------- */
+  var talks = [], talking = false, talkNo = 0;
+  var chimeUrl = wav(2.2, function (t) { // 始まりを知らせるチャイム
+    var notes = [659, 523, 587, 784], out = 0;
+    for (var k = 0; k < 4; k++) {
+      var at = t - k * 0.42;
+      if (at > 0) out += Math.sin(2 * Math.PI * notes[k] * at) * Math.exp(-3.2 * at) * Math.min(1, at * 200);
+    }
+    return out * 0.5;
+  });
+
+  function talk() {
+    if (talking || !talks.length) return;
+    talking = true;
+    var job = talks.shift(), mine = ++talkNo, left = job.times;
+    var current = function () { return mine === talkNo; };
+    clearTimeout(cycleTimer); // サイレンが鳴っていたら、読み終わるまで休ませる
+    $('announceText').textContent = job.text; $('announce').hidden = false;
+    player.src = chimeUrl;
+    player.play().catch(function () {
+      audioReady = false; render();
+      tell(job.cmd, '音が止められています。iPhoneの画面を1回タップしてください');
+    });
+    setTimeout(function next() {
+      if (!current()) return;
+      if (left-- > 0) { say(job.text, function () { setTimeout(next, 700); }); return; }
+      talking = false; $('announce').hidden = true;
+      if (sirenRunning) cycle();
+      talk();
+    }, 2300);
+  }
+
+  function abortTalk() {
+    if (!talking) return;
+    talkNo++; talking = false; $('announce').hidden = true;
+    player.pause(); try { speechSynthesis.cancel(); } catch (e) {}
+  }
+
+  /* ---- 管理ページからの指示 ------------------------------------------- */
+  var lastCmd = store.get('watch.cmd') === null ? null : Number(store.get('watch.cmd'));
+  var note = null, greeted = '', welcomeAt = 0;
+  function tell(cmd, text) { if (cmd) note = { cmd: cmd, text: text }; } // うまくいかない理由を管理ページへ伝える
+
+  function obey(r) {
+    if (typeof r.cmdNow !== 'number') return false; // 前の版の Code.gs
+    var list = r.commands || [];
+    list.forEach(function (c) {
+      if (c.type === 'photo') snap(c.id);
+      else if (c.type === 'video') record(c.sec, c.id);
+      else if (c.type === 'say') { talks.push({ text: c.text, times: c.times, cmd: c.id }); talk(); }
+    });
+    lastCmd = list.length ? list[list.length - 1].id : lastCmd === null ? r.cmdNow : lastCmd;
+    store.set('watch.cmd', String(lastCmd));
+    // もう1台のカメラが家族を見つけた時は、こちらにも出す
+    var g = r.greeting;
+    if (g && g.id !== greeted) {
+      greeted = g.id;
+      if (g.cam !== link.cam && g.age < 20000 && !sirenRunning && Date.now() - welcomeAt > 15000) welcome(g.word);
+    }
+    return list.length > 0;
   }
 
   /** 管理側の「鳴らす・止める」に合わせる */
@@ -951,12 +1047,101 @@
     $('shot').hidden = isArmed !== true || sirenOn;
     if (isArmed === true && sirenOn) startSiren(sirenSec * 1000);
     if (isArmed === false) {
-      $('welcomeWord').textContent = leaving ? 'いってらっしゃい' : 'おかえりなさい';
-      $('welcomeTime').textContent = clock(Date.now());
-      welcomeTimer = setTimeout(function () { $('welcome').hidden = true; }, 8000);
+      welcome(leaving ? 'いってらっしゃい' : 'おかえりなさい');
     } else if (isArmed === true) {
       shotTimer = setTimeout(function () { $('shot').hidden = true; }, 5000);
     }
+  }
+
+  function welcome(word) {
+    clearTimeout(welcomeTimer);
+    welcomeAt = Date.now();
+    $('welcomeWord').textContent = word;
+    $('welcomeTime').textContent = clock(welcomeAt);
+    $('welcome').hidden = false;
+    welcomeTimer = setTimeout(function () { $('welcome').hidden = true; }, 8000);
+  }
+
+  /* ---- 手動の撮影 ---------------------------------------------------- */
+  // 送るのに時間がかかるので、検知の知らせ（queue）とは別に送る
+  var clips = [], sendingClip = false, recorder = null;
+
+  function manual(kind, cmd) {
+    if (camLost || !video.videoWidth) { tell(cmd, 'カメラの映像が止まっています'); return null; }
+    var now = Date.now();
+    return {
+      id: link.cam + '-m' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+      at: now, kind: kind, cmd: cmd || 0, thumb: jpeg(320, 0.6), photo: jpeg(1280, 0.8), tries: 0
+    };
+  }
+
+  function sendClip(job) {
+    clips.push(job);
+    if (clips.length > 4) clips.splice(sendingClip ? 1 : 0, 1); // メモリを使い切らないよう、古いものから捨てる
+    pumpClips();
+  }
+
+  function snap(cmd) {
+    var job = manual('photo', cmd);
+    if (!job) return;
+    $('seen').textContent = clock(job.at) + ' に写真を撮りました。送っています';
+    sendClip(job);
+  }
+
+  function record(sec, cmd) {
+    if (recorder) { tell(cmd, 'すでに録画中です'); return; }
+    if (!window.MediaRecorder) { tell(cmd, 'このiPhoneは動画の録画に対応していません'); $('seen').textContent = 'この端末では動画を撮れません'; return; }
+    var job = manual('video', cmd);
+    if (!job) return;
+    var type = ['video/mp4', 'video/webm;codecs=vp8', 'video/webm'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0];
+    var parts = [], left = sec, timer = 0;
+    try {
+      recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: VIDEO_BPS });
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
+      recorder.onstop = function () {
+        clearInterval(timer); recorder = null; $('rec').hidden = true; $('clip').textContent = '動画を撮る';
+        var blob = new Blob(parts, { type: type });
+        if (!blob.size) { tell(cmd, '動画を録画できませんでした'); $('seen').textContent = '動画を録画できませんでした'; return; }
+        job.sec = Math.max(1, Math.round((Date.now() - job.at) / 1000)); job.mime = type;
+        var rd = new FileReader();
+        rd.onload = function () {
+          job.video = rd.result.slice(rd.result.indexOf('base64,') + 7);
+          $('seen').textContent = clock(job.at) + ' に動画を撮りました。送っています';
+          sendClip(job);
+        };
+        rd.readAsDataURL(blob);
+      };
+      recorder.start();
+    } catch (e) {
+      recorder = null; tell(cmd, '動画を録画できませんでした'); $('seen').textContent = '動画を録画できませんでした';
+      return;
+    }
+    var show = function () { $('rec').textContent = '● 録画中　あと' + left + '秒'; };
+    show(); $('rec').hidden = false; $('clip').textContent = '録画を終える';
+    timer = setInterval(function () { if (--left <= 0) stopRecord(); else show(); }, 1000);
+  }
+  function stopRecord() { if (recorder && recorder.state !== 'inactive') recorder.stop(); }
+
+  function pumpClips() {
+    if (sendingClip || !clips.length || badKey) return;
+    var job = clips[0], what = job.kind === 'video' ? '動画' : '写真';
+    sendingClip = true;
+    post('clip', {
+      id: job.id, ageMs: Date.now() - job.at, kind: job.kind, sec: job.sec, cmd: job.cmd,
+      thumb: job.thumb, photo: job.photo, video: job.video, mime: job.mime
+    }, 180000).then(function () {
+      clips.splice(clips.indexOf(job), 1);
+      $('seen').textContent = clock(job.at) + ' の' + what + 'を保存しました';
+      return 0;
+    }, function (e) {
+      // GASが断った時は3回、通信の失敗は10回まで送り直す
+      if (++job.tries >= (e.code ? 3 : 10)) {
+        clips.splice(clips.indexOf(job), 1);
+        $('seen').textContent = what + 'を保存できませんでした（' + (e.code ? e.message : why(e)) + '）';
+        tell(job.cmd, what + 'を保存できませんでした。' + (e.code ? e.message : why(e)));
+      }
+      return 5000;
+    }).then(function (wait) { setTimeout(function () { sendingClip = false; pumpClips(); }, wait); });
   }
 
   function pump() {
@@ -994,15 +1179,17 @@
 
   function ping() {
     if (!running) return;
+    var wait = PING_MS;
     post('ping').then(function (r) {
       netFails = 0; badKey = false;
       $('who').textContent = r.name;
       follow(r);
       setArmed(r.armed); pump();
+      if (obey(r)) wait = 500; // 指示を受け取ったことを、すぐ管理ページへ返す
     }, function (e) {
       if (e.code === 'key' || e.code === 'cam') badKey = true; else { netFails++; netWhy = why(e); }
       render();
-    }).then(function () { setTimeout(ping, PING_MS); });
+    }).then(function () { setTimeout(ping, wait); });
   }
 
   /* ---- 開始と停止 ---------------------------------------------------- */
@@ -1023,7 +1210,7 @@
         ? 'カメラの使用が許可されていません。設定 → Safari → カメラ を「許可」にして、ページを開き直してください。'
         : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'カメラが見つかりません。'
         : 'カメラを起動できません。ほかのアプリがカメラを使っていないか確認してください。（' + e.name + '）');
-    }).then(function () { $('start').disabled = false; $('start').textContent = '見張りを始める'; });
+    }).then(function () { $('start').disabled = false; $('start').textContent = '見張りを開始する　›'; });
   }
 
   $('start').onclick = function () { stopSiren(); unlockAudio(); start(false); };
@@ -1033,6 +1220,8 @@
   };
   document.addEventListener('click', function () { if (running) unlockAudio(); });
   $('stop').onclick = function () { store.del('watch.running'); location.reload(); };
+  $('snap').onclick = function () { snap(0); };
+  $('clip').onclick = function () { if (recorder) stopRecord(); else record(CLIP_SEC, 0); };
   $('darken').onclick = function () { $('dim').hidden = false; };
   $('dim').onclick = function () { $('dim').hidden = true; lastTouch = Date.now(); };
   document.addEventListener('pointerdown', function () { lastTouch = Date.now(); });
